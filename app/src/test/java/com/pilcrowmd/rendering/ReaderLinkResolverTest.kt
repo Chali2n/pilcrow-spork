@@ -7,6 +7,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.DialogInterface
 import android.content.Intent
+import android.os.Looper
 import android.text.Spanned
 import android.view.View
 import android.widget.TextView
@@ -173,6 +174,7 @@ class ReaderLinkResolverTest {
                 shadowOf(dialog).message.toString().contains("another app"),
         )
         dialog!!.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle() // AlertDialog's button listener is posted to the main looper
         assertEquals(listOf("custom://open"), recording.links)
     }
 
@@ -185,6 +187,7 @@ class ReaderLinkResolverTest {
         val dialog = ShadowAlertDialog.getLatestAlertDialog()
         assertNotNull(dialog)
         dialog!!.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle() // AlertDialog's button listener is posted to the main looper
         val intent = shadowOf(activity).nextStartedActivity
         assertNotNull("confirming reaches the platform", intent)
         assertEquals("custom://open", intent!!.data.toString())

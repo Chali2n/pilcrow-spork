@@ -134,7 +134,7 @@ class MarkdownImagesTest {
                 ),
             )
 
-            val bitmap = (awaitResult(render(directMarkwon, "![Hut](images/hut.png)")) as BitmapDrawable).bitmap
+            val bitmap = (awaitResult(render("![Hut](images/hut.png)", directMarkwon)) as BitmapDrawable).bitmap
 
             assertEquals(32, bitmap.width)
             assertEquals(16, bitmap.height)
