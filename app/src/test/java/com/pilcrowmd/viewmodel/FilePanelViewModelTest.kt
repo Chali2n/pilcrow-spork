@@ -135,6 +135,25 @@ class FilePanelViewModelTest {
     }
 
     @Test
+    fun recentRowsNameTheParentFolderOfADirectPathFile() {
+        val pathFile = Uri.fromFile(java.io.File("/storage/emulated/0/Documents/Trips/trip.md"))
+        val rows = panelRecentRows(listOf(RecentFileUi(pathFile, "trip.md", 1L, true)))
+        assertEquals("Trips", rows.single().folder)
+        assertEquals("trip.md", rows.single().name)
+    }
+
+    @Test
+    fun favoriteRowsNameTheParentFolderOfADirectPathFile() = runBlocking {
+        val pathFile = Uri.fromFile(java.io.File("/storage/emulated/0/Documents/Trips/trip.md"))
+        val store = FakeStore().apply { state.value = listOf(Favorite(pathFile, "trip.md", 1L)) }
+        val files = FakeFiles(mapOf(pathFile to FileCheck.Present(5L)), granted = mutableSetOf(pathFile))
+        val vm = vm(store, files)
+        vm.checkFiles(emptyList())
+        val rows = withTimeout(5_000) { vm.favoriteRows.first { it.isNotEmpty() } }
+        assertEquals("Trips", rows.single().folder)
+    }
+
+    @Test
     fun checkFilesPublishesEachAnswerOnceAll() = runBlocking {
         val here = Uri.parse("content://p/here")
         val gone = Uri.parse("content://p/gone")

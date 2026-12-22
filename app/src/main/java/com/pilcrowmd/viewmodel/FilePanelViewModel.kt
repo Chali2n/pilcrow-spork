@@ -18,6 +18,7 @@ import com.pilcrowmd.storage.FavoritesStore
 import com.pilcrowmd.storage.FileAliases
 import com.pilcrowmd.storage.PanelHintStore
 import com.pilcrowmd.storage.ProviderLabels
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,6 +83,10 @@ fun panelRecentRows(
 }
 
 private fun folderNameOf(uri: Uri): String? {
+    // A direct-path document shows its parent folder's name as its label.
+    if (uri.scheme.equals("file", ignoreCase = true)) {
+        return uri.path?.let { File(it).parentFile?.name }?.takeIf { it.isNotEmpty() }
+    }
     val id = runCatching { DocumentsContract.getDocumentId(uri) }.getOrNull() ?: return null
     return DocumentFolders.folderNameOf(uri.authority, id)
 }

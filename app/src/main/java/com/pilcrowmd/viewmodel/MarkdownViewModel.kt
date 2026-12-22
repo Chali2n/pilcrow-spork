@@ -29,6 +29,8 @@ import com.pilcrowmd.repository.DraftInfo
 import com.pilcrowmd.repository.DraftRepository
 import com.pilcrowmd.repository.FileRepository
 import com.pilcrowmd.repository.StatsAnswer
+import com.pilcrowmd.repository.fileStatsAnswer
+import com.pilcrowmd.repository.isFileScheme
 import com.pilcrowmd.repository.StrandedSlot
 import com.pilcrowmd.storage.AppLanguageStore
 import com.pilcrowmd.storage.RecentFile
@@ -2175,12 +2177,14 @@ constructor(
         reloadingByItself = null
         endChangeCheck()
         val uri = document.uri ?: return
-        if (uri.scheme != ContentResolver.SCHEME_CONTENT) return
+        if (uri.scheme != ContentResolver.SCHEME_CONTENT && !uri.isFileScheme()) return
         if (byItself == uri) _updatedOutside.value = true
         checkedDocument = document.id to uri
         // A reload by itself skips the size comparison: Drive may still hand over the copy it read
         // the first time, and comparing again would reload it again, without end.
-        val compared = read.takeIf { byItself != uri && OpenFileChangeCheck.isFolderNote(uri) }
+        val compared = read.takeIf {
+            byItself != uri && (OpenFileChangeCheck.isFolderNote(uri) || uri.isFileScheme())
+        }
         watchForChange(uri) {
             compared?.let { withContext(cpuDispatcher) { it.toByteArray(Charsets.UTF_8).size.toLong() } }
         }
@@ -2636,7 +2640,9 @@ constructor(
                         pdfExporter = container.pdfExporter,
                         appInfo = container.appInfo,
                         drafts = container.draftRepository,
-                        changeCheck = OpenFileChangeCheck(container.notesFolderRepository::noteAnswer),
+                        changeCheck = OpenFileChangeCheck(answer = { uri ->
+                            if (uri.isFileScheme()) fileStatsAnswer(uri) else container.notesFolderRepository.noteAnswer(uri)
+                        }),
                         appLanguageStore = container.appLanguageStore,
                         prepareReaderModel = PrepareReaderModelUseCase(
                             parse = container.markwonRenderer::parseForReader,
