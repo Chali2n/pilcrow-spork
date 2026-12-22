@@ -1,4 +1,4 @@
-# Pilcrow Spork — Handoff
+# Sporkdown — Handoff
 
 ## Current state
 
@@ -33,8 +33,8 @@ Each checkpoint ends with its work committed and pushed to GitHub, with this fil
 
 ## Decisions / placeholders awaiting owner confirmation
 
-- Working app name: "Pilcrow Spork".
-- Placeholder `applicationId`: `com.san.pilcrowspork` — flag it in your report as owner-confirmable.
+- App name: "Sporkdown" (repo stays `pilcrow-spork`).
+- Placeholder `applicationId`: `com.san.sporkdown` — flag it in your report as owner-confirmable.
 - Code package/namespace stays as upstream to avoid import churn.
 
 ## Next concrete step
