@@ -22,11 +22,11 @@ class DebugBuildIdentityTest {
 
     @Test
     fun `the debug build has its own application id`() {
-        assertEquals("com.pilcrowmd.debug", BuildConfig.APPLICATION_ID)
+        assertEquals("com.san.sporkdown.debug", BuildConfig.APPLICATION_ID)
     }
 
     @Test
     fun `the debug build has its own launcher name`() {
-        assertEquals("PilcrowMD debug", context.getString(R.string.app_name))
+        assertEquals("Sporkdown debug", context.getString(R.string.app_name))
     }
 }

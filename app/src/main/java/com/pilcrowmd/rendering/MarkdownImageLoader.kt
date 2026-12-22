@@ -24,6 +24,7 @@ import coil.size.Scale
 import com.pilcrowmd.R
 import com.pilcrowmd.domain.markdown.ImageDestination
 import com.pilcrowmd.repository.ImageLookup
+import com.pilcrowmd.repository.openImageStream
 import com.pilcrowmd.repository.RelativeImageResolver
 import com.pilcrowmd.ui.theme.PilcrowColorScheme
 import io.noties.markwon.image.AsyncDrawable
@@ -40,9 +41,9 @@ import java.util.Base64
 /**
  * M-93: loads a markdown image into its [AsyncDrawable], or gives it an [ImagePlaceholderDrawable].
  *
- * Only an embedded `data:` image, an absolute `content://` URI and a path relative to the note
- * ([imageBase]) reach [imageLoader]; every other destination gets the placeholder at once, with no
- * I/O ([ImageDestination]). A relative path that a folder grant would bring in gets the placeholder
+ * Only an embedded `data:` image and a path relative to the open note ([imageBase]) reach
+ * [imageLoader]; every other destination — including an absolute `content://` URI — gets the
+ * placeholder at once, with no I/O ([ImageDestination]). A relative path that a folder grant would bring in gets the placeholder
  * with "Tap to show". Decoding runs on
  * Coil's background dispatchers, downsampled to the screen width and at most [MAX_DECODE_HEIGHT_PX]
  * tall; any failure — missing file, no grant, corrupt bytes, an unsupported format, out of memory —
@@ -62,7 +63,6 @@ internal class MarkdownImageLoader(
 
     override fun load(drawable: AsyncDrawable) {
         val data: Any = when (val destination = ImageDestination.classify(drawable.destination)) {
-            is ImageDestination.Content -> Uri.parse(destination.uri)
             is ImageDestination.Embedded -> destination
             is ImageDestination.Relative -> imageBase.noteUri?.let { RelativeImage(it, destination.path) }
                 ?: return drawable.setResult(placeholderFor(drawable))
@@ -198,12 +198,12 @@ internal class RelativeImageFetcher(
 ) : Fetcher {
     override suspend fun fetch(): FetchResult = when (val lookup = resolver.resolve(data.noteUri, data.path)) {
         is ImageLookup.Found -> {
-            val stream = options.context.contentResolver.openInputStream(lookup.uri)
-                ?: throw FileNotFoundException("Could not open ${data.path}")
+            val stream = openImageStream(options.context, lookup.uri)
+                ?: throw FileNotFoundException("Could not open image")
             SourceResult(ImageSource(stream.source().buffer(), options.context), null, DataSource.DISK)
         }
         ImageLookup.NeedsFolder -> throw NeedsFolderAccess()
-        ImageLookup.Unavailable -> throw FileNotFoundException("No picture at ${data.path}")
+        ImageLookup.Unavailable -> throw FileNotFoundException("No picture found")
     }
 
     class Factory(private val resolver: RelativeImageResolver) : Fetcher.Factory<RelativeImage> {

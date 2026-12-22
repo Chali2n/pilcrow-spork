@@ -20,6 +20,7 @@ import android.widget.TextView
 import com.pilcrowmd.domain.markdown.ImageDestination
 import com.pilcrowmd.repository.ImageLookup
 import com.pilcrowmd.repository.RelativeImageResolver
+import com.pilcrowmd.repository.openImageStream
 import io.noties.markwon.ext.latex.JLatexAsyncDrawableSpan
 import io.noties.markwon.image.AsyncDrawableSpan
 import kotlinx.coroutines.runBlocking
@@ -33,8 +34,8 @@ import java.util.Base64
  * S8-A89: the pictures of one PDF export. Synchronous, like the diagram callback: the export runs on
  * IO and blocks here.
  *
- * Prints what the reader can show and nothing else: an embedded `data:` image, an absolute
- * `content://` URI and a relative path inside a folder grant the app already holds ([ImageDestination]).
+ * Prints what the reader can show and nothing else: an embedded `data:` image and a relative path
+ * inside a folder grant or beside a direct-path document ([ImageDestination]).
  * A web picture, a missing grant, a broken or unsupported file, or one over [MAX_BYTES] answers null,
  * and the PDF keeps the alt text it prints today. It never asks for a permission and never reaches the
  * network: a remote destination is refused before any I/O.
@@ -122,9 +123,8 @@ internal class PdfImageSource(
     private fun open(destination: String): InputStream? {
         val stream = when (val kind = ImageDestination.classify(destination)) {
             is ImageDestination.Embedded -> embedded(kind)
-            is ImageDestination.Content -> context.contentResolver.openInputStream(Uri.parse(kind.uri))
             is ImageDestination.Relative -> relative(kind)
-            else -> null // web pictures, `file:` and the rest are never read
+            else -> null // web pictures, content:// and the rest are never read directly
         }
         return stream?.let { LimitedInputStream(it, maxBytes) }
     }
@@ -139,17 +139,17 @@ internal class PdfImageSource(
         val resolver = relativeImages ?: return null
         val note = noteUri() ?: return null
         val lookup = runBlocking { resolver.resolve(note, kind.path) }
-        return (lookup as? ImageLookup.Found)?.let { context.contentResolver.openInputStream(it.uri) }
+        return (lookup as? ImageLookup.Found)?.let { openImageStream(context, it.uri) }
     }
 
     /** Anything that goes wrong, an out-of-memory included, is "cannot print": never a failed export. */
     private inline fun <T> guarded(block: () -> T?): T? = try {
         block()
     } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-        android.util.Log.w("PdfExporter", "Picture skipped: ${e.message}")
+        android.util.Log.w("PdfExporter", "Picture skipped: ${e.javaClass.simpleName}")
         null
-    } catch (e: OutOfMemoryError) {
-        android.util.Log.w("PdfExporter", "Picture skipped, out of memory: ${e.message}")
+    } catch (_: OutOfMemoryError) {
+        android.util.Log.w("PdfExporter", "Picture skipped, out of memory")
         null
     }
 

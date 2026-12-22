@@ -3,7 +3,10 @@
 
 package com.pilcrowmd.repository
 
+import android.content.Context
 import android.net.Uri
+import java.io.File
+import java.io.InputStream
 
 /**
  * M-93: the note's folder, as far as showing its pictures goes.
@@ -45,6 +48,14 @@ sealed interface ImageLookup {
 fun interface RelativeImageResolver {
     suspend fun resolve(noteUri: Uri, relativePath: String): ImageLookup
 }
+
+/** Opens an image a [RelativeImageResolver] found: direct paths by File, content grants by resolver. */
+internal fun openImageStream(context: Context, uri: Uri): InputStream? =
+    if (uri.scheme.equals("file", ignoreCase = true)) {
+        uri.path?.let { File(it).inputStream() }
+    } else {
+        context.contentResolver.openInputStream(uri)
+    }
 
 /**
  * M-93: folder access for the reader's pictures.

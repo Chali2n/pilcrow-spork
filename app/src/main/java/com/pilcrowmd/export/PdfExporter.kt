@@ -334,7 +334,7 @@ class PdfExporter(
         // The cleanup is best-effort: a delete failure must not mask the original write error.
         runCatching { android.provider.DocumentsContract.deleteDocument(contentResolver, uri) }
             .onFailure { deleteError ->
-                android.util.Log.e("PdfExporter", "Failed to delete partial file after write error", deleteError)
+                android.util.Log.e("PdfExporter", "Failed to delete partial file after write error: ${deleteError.javaClass.simpleName}")
             }
         // Rethrow the original exception
         throw exception

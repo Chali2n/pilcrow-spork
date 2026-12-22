@@ -9,7 +9,6 @@ import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import com.pilcrowmd.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -51,12 +50,6 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
     // Serializes journal-mutating operations so launch-time recovery never races an active save
     // (which would otherwise drop a half-staged slot or overwrite fresh edits with stale content).
     private val journalMutex = Mutex()
-
-    // DEBUG-ONLY one-shot fault flag, armed by the debug-source-set receiver to verify the failed-save
-    // UX on a device. `internal` so only same-module (debug) code can arm it; never armed in release
-    // (the receiver is absent), and [saveFile]'s check is BuildConfig.DEBUG-gated, so it is inert there.
-    @Volatile
-    internal var debugFailNextSaveArmed = false
 
     /**
      * Read a file's content. Acquires [journalMutex] (the lock [saveFile] and [recoverPendingSaves]
@@ -161,14 +154,6 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
                 val key = journal.stage(uri, bytes, baseline = fingerprintOfTarget(uri))
 
                 val pfd = try {
-                    // DEBUG-ONLY one-shot fault: throw at the exact point a real target-open I/O
-                    // failure throws — BEFORE the "wt" open truncates the file — so the genuine
-                    // open-failure abort below runs and the target stays byte-for-byte intact. Inert
-                    // in release (BuildConfig.DEBUG-gated; the flag is never armed there).
-                    if (BuildConfig.DEBUG && debugFailNextSaveArmed) {
-                        debugFailNextSaveArmed = false
-                        throw IOException("Injected save failure (debug fault hook)")
-                    }
                     contentResolver.openFileDescriptor(uri, "wt")
                 } catch (e: Exception) {
                     journal.abort(key) // target untouched → no recovery needed; an older pending copy stays (G6)
@@ -389,33 +374,6 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
         journalMutex.withLock {
             try {
                 journal.discard(key)
-                Result.success(Unit)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-    }
-
-    /**
-     * DEBUG-ONLY crash-injection hook — reproduces the exact mid-write death window so crash
-     * recovery can be demonstrated end-to-end on a device. Stages [content] to the WAL durably,
-     * then truncates the target via a "wt" open WITHOUT writing/committing/discarding, leaving the
-     * state a process death would: target zeroed, full content recoverable on next launch.
-     *
-     * Hard-gated by [BuildConfig.DEBUG] — a no-op failure in release — and only ever invoked from
-     * the debug-source-set receiver, which is not present in release builds at all.
-     */
-    suspend fun debugStageWithoutCommit(uri: Uri, content: String): Result<Unit> = withContext(Dispatchers.IO) {
-        if (!BuildConfig.DEBUG) {
-            return@withContext Result.failure(IllegalStateException("debug-only hook is unavailable in release"))
-        }
-        journalMutex.withLock {
-            try {
-                // WAL durably committed (content + marker), with what the target held before.
-                journal.stage(uri, content.toByteArray(Charsets.UTF_8), baseline = fingerprintOfTarget(uri))
-                // Truncate the target to simulate process death DURING the target write — after the
-                // WAL is committed but before the target write completes and the slot is discarded.
-                contentResolver.openFileDescriptor(uri, "wt")?.close()
                 Result.success(Unit)
             } catch (e: Exception) {
                 Result.failure(e)

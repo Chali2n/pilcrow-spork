@@ -39,8 +39,8 @@ class ContactLinksTest {
         val intent = startedIntent()
         assertNotNull("no activity was started", intent)
         assertEquals(Intent.ACTION_SENDTO, intent!!.action)
-        assertEquals("mailto:pilcrowmd@gmail.com?subject=PilcrowMD", intent.data.toString())
-        assertEquals("PilcrowMD", intent.getStringExtra(Intent.EXTRA_SUBJECT))
+        assertEquals("mailto:pilcrowmd@gmail.com?subject=Sporkdown", intent.data.toString())
+        assertEquals("Sporkdown", intent.getStringExtra(Intent.EXTRA_SUBJECT))
         assertTrue(
             "a non-Activity context needs FLAG_ACTIVITY_NEW_TASK",
             (intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0,
@@ -54,7 +54,7 @@ class ContactLinksTest {
         val intent = startedIntent()
         assertNotNull("no activity was started", intent)
         assertEquals(Intent.ACTION_VIEW, intent!!.action)
-        assertEquals("https://github.com/pilcrowmd/pilcrow/issues/new/choose", intent.data.toString())
+        assertEquals("https://github.com/Chali2n/pilcrow-spork/issues/new/choose", intent.data.toString())
         assertTrue(
             "a non-Activity context needs FLAG_ACTIVITY_NEW_TASK",
             (intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0,
@@ -79,7 +79,7 @@ class ContactLinksTest {
 
         assertNull("nothing should have started", startedIntent())
         assertEquals(
-            "No browser found. The address is github.com/pilcrowmd/pilcrow/issues",
+            "No browser found. The address is github.com/Chali2n/pilcrow-spork/issues",
             ShadowToast.getTextOfLatestToast(),
         )
     }
@@ -101,7 +101,7 @@ class ContactLinksTest {
         openIssueReport(Refusing(app))
 
         assertEquals(
-            "No browser found. The address is github.com/pilcrowmd/pilcrow/issues",
+            "No browser found. The address is github.com/Chali2n/pilcrow-spork/issues",
             ShadowToast.getTextOfLatestToast(),
         )
     }

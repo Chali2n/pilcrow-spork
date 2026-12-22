@@ -106,7 +106,7 @@ private const val PILCROW = "¶"
 const val WELCOME_WATERMARK_TEST_TAG = "welcome-watermark"
 
 /**
- * The share of its line the "PilcrowMD" lockup may occupy before it is scaled down to fit.
+ * The share of its line the "Sporkdown" lockup may occupy before it is scaled down to fit.
  *
  * This is a SAFETY MARGIN, not a taste decision. At the S24+'s real portrait viewport the lockup at
  * its design size measured 895px against 900px available — a 0.55% margin — and the final "D" left
@@ -332,7 +332,7 @@ fun WelcomeScreen(
             .background(c.primaryBackground)
             .onGloballyPositioned { boxTopInRoot = it.positionInRoot().y }
             // M-309: TalkBack speaks the pane title when the screen appears.
-            .semantics { paneTitle = "PilcrowMD" },
+            .semantics { paneTitle = "Sporkdown" },
     ) {
         // Large faint ¶ mark behind the wordmark. It is BACKGROUND TEXTURE, not a frame: its ink
         // is narrower than the wordmark and the word overhangs it, which is intentional.
@@ -353,7 +353,7 @@ fun WelcomeScreen(
         // the screen's own bottom edge, which is flush and invisible.
         //
         // 280dp is the ORIGINAL size and not a free parameter. It was enlarged to 324dp during the
-        // PilcrowMD rename on the theory that a wider wordmark needed a wider mark behind it, and the
+        // Sporkdown rename on the theory that a wider wordmark needed a wider mark behind it, and the
         // device rejected that: the ¶ reached down to the Open button in portrait, and in landscape
         // the wordmark sat on the bottom edge.
         //
@@ -431,7 +431,7 @@ fun WelcomeScreen(
                         // no breathing room and pushes the fallback link off screen, which a device
                         // pass rejected. 206dp rather than the
                         // original 186dp because the wordmark font dropped 72dp -> 58dp to fit the
-                        // longer "PilcrowMD": the text block is shorter, and the 20dp puts the
+                        // longer "Sporkdown": the text block is shorter, and the 20dp puts the
                         // divider, tagline and CTA back on their original rows.
                         YieldingTopGap(
                             viewportHeight = viewportHeight,
@@ -503,18 +503,18 @@ fun WelcomeScreen(
                             ) {
                                 // Serif wordmark over the faint ¶ watermark (drawn in the outer Box). One
                                 // continuous string at a uniform size: the accent brackets the lockup at both
-                                // ends (P … MD) so "MD" reads as part of the mark, not as a suffix or a title.
+                                // ends (S … down) so "down" reads as part of the mark, not as a suffix or a title.
                                 //
                                 // SHRINK TO FIT THE LINE, never grow past the design size. The lockup is
                                 // measured against the width it actually has and scaled down only if it
                                 // does not fit inside [WORDMARK_WIDTH_BUDGET]; where it already fits it
                                 // renders untouched. `softWrap = false` is the second half of the rule and
                                 // the more important half: should a fit ever be missed, the run must run
-                                // past its box rather than break "PilcrowMD" in the middle of a word.
+                                // past its box rather than break "Sporkdown" in the middle of a word.
                                 val wordmark = buildAnnotatedString {
-                                    withStyle(SpanStyle(color = c.accent)) { append("P") }
-                                    withStyle(SpanStyle(color = c.primaryText)) { append("ilcrow") }
-                                    withStyle(SpanStyle(color = c.accent)) { append("MD") }
+                                    withStyle(SpanStyle(color = c.accent)) { append("S") }
+                                    withStyle(SpanStyle(color = c.primaryText)) { append("pork") }
+                                    withStyle(SpanStyle(color = c.accent)) { append("down") }
                                 }
                                 val measurer = rememberTextMeasurer()
                                 BoxWithConstraints(
@@ -774,7 +774,7 @@ fun WelcomeScreen(
 }
 
 /**
- * M-177: "Enjoying PilcrowMD?" — a card in the page, never a dialog. Both buttons hide it for good.
+ * M-177: "Enjoying Sporkdown?" — a card in the page, never a dialog. Both buttons hide it for good.
  * Colours from the token layer only (Safeguard 4).
  */
 /**

@@ -161,7 +161,7 @@ class MainScreenPaneTitleTest {
         compose.waitForIdle()
         assertEquals(
             "no document: only the home screen (the file panel since S8-A148) names itself",
-            listOf("PilcrowMD"),
+            listOf("Sporkdown"),
             paneTitles(),
         )
 

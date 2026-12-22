@@ -47,7 +47,7 @@ class AssetEmojiTable(private val open: () -> InputStream, private val canDraw: 
                     .toMap()
             }
         }.getOrElse { e ->
-            Log.w("AssetEmojiTable", "emoji shortcodes unavailable: ${e.message}")
+            Log.w("AssetEmojiTable", "emoji shortcodes unavailable: ${e.javaClass.simpleName}")
             emptyMap()
         }
     }

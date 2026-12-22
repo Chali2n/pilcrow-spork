@@ -99,20 +99,20 @@ internal class MathSourceFallbackPlugin(private val math: JLatexMathPlugin) : Ma
             parsed.put(latex, Unit)
             true
         } catch (e: Exception) {
-            rejected(latex, e)
+            rejected(e)
         } catch (e: LinkageError) {
-            rejected(latex, e)
+            rejected(e)
         } catch (e: StackOverflowError) {
             // Deep nesting overflows the parser's recursion. On the loader thread that was caught;
             // here it is the main thread, and an uncaught overflow would crash the reader
             // (Safeguard 3). The stack has unwound by the time it is caught, so this is safe to
             // handle as a parse failure.
-            rejected(latex, e)
+            rejected(e)
         }
     }
 
-    private fun rejected(latex: String, error: Throwable): Boolean {
-        Log.w("JLatexMath", "parse error for LaTeX '$latex': ${error.message}")
+    private fun rejected(error: Throwable): Boolean {
+        Log.w("JLatexMath", "LaTeX parse error: ${error.javaClass.simpleName}")
         return false
     }
 
@@ -156,9 +156,9 @@ internal class MathSourceFallbackPlugin(private val math: JLatexMathPlugin) : Ma
             try {
                 TeXFormula(WARM_UP_FORMULA)
             } catch (e: Exception) {
-                Log.w("JLatexMath", "warm-up failed (acceptable): ${e.message}")
+                Log.w("JLatexMath", "warm-up failed (acceptable): ${e.javaClass.simpleName}")
             } catch (e: LinkageError) {
-                Log.w("JLatexMath", "warm-up failed (acceptable): ${e.message}")
+                Log.w("JLatexMath", "warm-up failed (acceptable): ${e.javaClass.simpleName}")
             }
         }
 

@@ -260,8 +260,8 @@ class LocalFileRepositorySaveFaultTest {
 
     /**
      * The target write finished but the slot was never discarded. There is no seam between the
-     * write and `journal.discard`, so the state is built from production's own staging (the debug
-     * stage-without-commit hook) plus the completed write it would have been followed by.
+     * write and `journal.discard`, so the state is built from production's own staging plus the
+     * completed write it would have been followed by.
      */
     @Test
     fun `killed after the write completes, before the journal is cleared - recovery rewrites the same bytes`() {
@@ -279,7 +279,7 @@ class LocalFileRepositorySaveFaultTest {
 
     private fun stageThenWriteTarget() {
         rig.openWriteWorks(uri, target)
-        assertTrue(runBlocking { relaunch().debugStageWithoutCommit(uri, NEW_TEXT) }.isSuccess)
+        stageCrashedSave(walBaseDir, uri, NEW_TEXT, target)
         target.writeBytes(NEW)
     }
 

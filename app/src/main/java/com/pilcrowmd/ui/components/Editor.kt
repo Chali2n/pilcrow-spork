@@ -150,7 +150,7 @@ fun MarkdownEditor(
                         val idx = editor.text.indexer.getCharIndex(event.left.line, event.left.column)
                         currentOnCursorChange(editor.fileOffsetOf(idx))
                     } catch (e: Exception) {
-                        Log.w("MarkdownEditor", "cursor index failed: ${e.message}")
+                        Log.w("MarkdownEditor", "cursor index failed: ${e.javaClass.simpleName}")
                     }
                 }
             }
@@ -266,7 +266,7 @@ fun MarkdownEditor(
                             editor.setTypefaceText(typeface)
                         }
                     } catch (e: Exception) {
-                        Log.w("MarkdownEditor", "Failed to load JetBrains Mono font", e)
+                        Log.w("MarkdownEditor", "Failed to load JetBrains Mono font: ${e.javaClass.simpleName}")
                     }
 
                     // Set TextMate color scheme for syntax highlighting
@@ -277,7 +277,7 @@ fun MarkdownEditor(
                         try {
                             setupTextMateHighlighting(context, editor, themeMode, c, plainText)
                         } catch (e: Exception) {
-                            Log.w("MarkdownEditor", "TextMate highlighting setup failed, using default colors", e)
+                            Log.w("MarkdownEditor", "TextMate highlighting setup failed, using default colors: ${e.javaClass.simpleName}")
                             // Fallback: use a plain color scheme without highlighting (Safeguard 3)
                             editor.colorScheme = createFallbackColorScheme(c)
                         }
@@ -298,14 +298,14 @@ fun MarkdownEditor(
                             // Issue #15: the caret's line in the middle, as it was in the reader.
                             editor.revealLineInMiddleWhenSettled(pos.line)
                         } catch (e: Exception) {
-                            Log.w("MarkdownEditor", "Failed to restore initial cursor", e)
+                            Log.w("MarkdownEditor", "Failed to restore initial cursor: ${e.javaClass.simpleName}")
                         }
                     }
 
                     codeEditor = editor
                     editor
                 } catch (e: Exception) {
-                    Log.e("MarkdownEditor", "CodeEditor init failed: ${e.message}", e)
+                    Log.e("MarkdownEditor", "CodeEditor init failed: ${e.javaClass.simpleName}")
                     throw e
                 }
             },
@@ -331,7 +331,7 @@ fun MarkdownEditor(
                             editor.setSelection(pos.line, pos.column)
                             onCursorChange(clampedCursor)
                         } catch (e: Exception) {
-                            Log.w("MarkdownEditor", "Failed to restore cursor after setText", e)
+                            Log.w("MarkdownEditor", "Failed to restore cursor after setText: ${e.javaClass.simpleName}")
                         }
                     }
 
@@ -344,7 +344,7 @@ fun MarkdownEditor(
                     // Update line numbers visibility
                     editor.isLineNumberEnabled = lineNumbersEnabled
                 } catch (e: Exception) {
-                    Log.e("MarkdownEditor", "update failed: ${e.message}", e)
+                    Log.e("MarkdownEditor", "update failed: ${e.javaClass.simpleName}")
                 }
             },
             // NO onRelease detach - deliberately, and the decision is test-driven rather than
@@ -439,7 +439,7 @@ internal fun setupTextMateHighlighting(
 
         Log.d("MarkdownEditor", "TextMate highlighting configured successfully")
     } catch (e: Exception) {
-        Log.w("MarkdownEditor", "TextMate highlighting setup failed: ${e.message}", e)
+        Log.w("MarkdownEditor", "TextMate highlighting setup failed: ${e.javaClass.simpleName}")
         throw e // Let the caller handle the fallback
     }
 }

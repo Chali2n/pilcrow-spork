@@ -422,7 +422,7 @@ fun MainScreen(
             } catch (
                 e: Exception,
             ) {
-                Log.w("MainScreen", "editor release failed: ${e.message}")
+                Log.w("MainScreen", "editor release failed: ${e.javaClass.simpleName}")
             }
         }
     }

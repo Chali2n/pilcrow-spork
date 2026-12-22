@@ -12,7 +12,9 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.concurrent.CopyOnWriteArrayList
@@ -25,6 +27,9 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 @RunWith(RobolectricTestRunner::class)
 class LocalFolderAccessRepositoryTest {
+
+    @get:Rule
+    val tempFolder = TemporaryFolder()
 
     private class Doc(val name: String, val isFolder: Boolean, val parent: String?, val size: Long?)
 
@@ -305,6 +310,48 @@ class LocalFolderAccessRepositoryTest {
         assertEquals(NoteFolder.Unknown, runBlocking { repo.folderFor(shared) })
         assertEquals(NoteFolder.Unknown, runBlocking { repo.folderFor(recent) })
         assertEquals(ImageLookup.Unavailable, runBlocking { repo.resolve(shared, "images/hut.jpg") })
+    }
+
+    // ---- direct path (file://) notes ----
+
+    @Test
+    fun `a relative picture beside a direct-path note resolves inside shared storage`() {
+        val root = tempFolder.newFolder("storage")
+        val notes = java.io.File(root, "Notes").apply { mkdirs() }
+        val note = java.io.File(notes, "trip.md").apply { writeText("# Trip") }
+        val picture = java.io.File(notes, "images/pic.png").apply { parentFile!!.mkdirs(); writeBytes(byteArrayOf(1)) }
+        val direct = LocalFolderAccessRepository(tree, sdkInt = 34, directRoot = root)
+
+        val found = runBlocking { direct.resolve(Uri.fromFile(note), "images/pic.png") }
+
+        assertEquals(ImageLookup.Found(Uri.fromFile(picture.canonicalFile)), found)
+    }
+
+    @Test
+    fun `a direct-path picture that climbs above shared storage is refused`() {
+        val root = tempFolder.newFolder("storage")
+        val outside = tempFolder.newFile("outside.png").apply { writeBytes(byteArrayOf(1)) }
+        val notes = java.io.File(root, "Notes").apply { mkdirs() }
+        val note = java.io.File(notes, "trip.md").apply { writeText("# Trip") }
+        val direct = LocalFolderAccessRepository(tree, sdkInt = 34, directRoot = root)
+
+        val found = runBlocking { direct.resolve(Uri.fromFile(note), "../../outside.png") }
+
+        assertEquals(ImageLookup.Unavailable, found)
+        assertTrue(outside.exists())
+    }
+
+    @Test
+    fun `a missing direct-path picture is unavailable`() {
+        val root = tempFolder.newFolder("storage")
+        val note = java.io.File(root, "trip.md").apply { writeText("# Trip") }
+        val direct = LocalFolderAccessRepository(tree, sdkInt = 34, directRoot = root)
+
+        assertEquals(
+            ImageLookup.Unavailable,
+            runBlocking { direct.resolve(Uri.fromFile(note), "images/gone.png") },
+        )
+        assertEquals(ImageLookup.Unavailable, runBlocking { direct.resolve(Uri.fromFile(note), "../trip.md") })
     }
 
     private companion object {

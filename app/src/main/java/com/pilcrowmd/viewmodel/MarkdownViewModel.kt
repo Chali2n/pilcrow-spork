@@ -629,7 +629,7 @@ constructor(
         } catch (e: kotlin.coroutines.cancellation.CancellationException) {
             throw e
         } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-            android.util.Log.e("MarkdownViewModel", "restore guard: could not $what", e)
+            android.util.Log.e("MarkdownViewModel", "restore guard write failed ($what): ${e.javaClass.simpleName}")
         }
     }
 
@@ -753,7 +753,7 @@ constructor(
                 slot.markLoadFailure(true)
                 finishLoad(claim, FileLoadState.Error(e.message ?: "Unknown error"))
             } else {
-                android.util.Log.e("MarkdownViewModel", "load threw after its outcome was published", e)
+                android.util.Log.e("MarkdownViewModel", "load threw after its outcome was published: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -1391,7 +1391,7 @@ constructor(
 
     private fun searchAheadFailed(e: Throwable): Int? {
         landing = null
-        android.util.Log.e("MarkdownViewModel", "landing search ahead failed", e)
+        android.util.Log.e("MarkdownViewModel", "landing search ahead failed: ${e.javaClass.simpleName}")
         return null
     }
 
@@ -1578,7 +1578,7 @@ constructor(
         searchRanOutOfMemory = false
         scan()
     } catch (e: RuntimeException) {
-        android.util.Log.e("MarkdownViewModel", "search scan threw", e)
+        android.util.Log.e("MarkdownViewModel", "search scan threw: ${e.javaClass.simpleName}")
         SearchMatches.EMPTY
     } catch (e: OutOfMemoryError) {
         // S8-A95: nothing here may allocate (no log, no stack trace, no emit): the heap is full, and a
@@ -2076,7 +2076,7 @@ constructor(
             } catch (e: kotlin.coroutines.cancellation.CancellationException) {
                 throw e
             } catch (@Suppress("TooGenericExceptionCaught") e: Exception) {
-                android.util.Log.w("MarkdownViewModel", "could not look for a stored draft", e)
+                android.util.Log.w("MarkdownViewModel", "could not look for a stored draft: ${e.javaClass.simpleName}")
                 null
             }
             // The file may have been replaced while the draft was read: no offer is shown for a file no longer open.

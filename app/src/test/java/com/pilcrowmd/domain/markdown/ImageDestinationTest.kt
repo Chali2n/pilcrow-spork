@@ -3,7 +3,6 @@
 
 package com.pilcrowmd.domain.markdown
 
-import com.pilcrowmd.domain.markdown.ImageDestination.Content
 import com.pilcrowmd.domain.markdown.ImageDestination.Embedded
 import com.pilcrowmd.domain.markdown.ImageDestination.Relative
 import com.pilcrowmd.domain.markdown.ImageDestination.Remote
@@ -28,9 +27,9 @@ class ImageDestinationTest {
     }
 
     @Test
-    fun `a content URI is kept as written`() {
+    fun `an absolute content URI is unsupported`() {
         val uri = "content://com.android.externalstorage.documents/document/primary%3ANotes%2Fa.png"
-        assertEquals(Content(uri), classify(uri))
+        assertEquals(Unsupported, classify(uri))
     }
 
     @Test

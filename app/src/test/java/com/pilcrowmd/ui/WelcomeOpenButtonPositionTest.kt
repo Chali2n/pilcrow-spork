@@ -84,7 +84,7 @@ class WelcomeOpenButtonPositionTest {
             composeRule.waitForIdle()
             val gearBottom = composeRule.onNodeWithContentDescription("Settings")
                 .fetchSemanticsNode().boundsInRoot.bottom
-            val wordmarkTop = composeRule.onNodeWithText("PilcrowMD", substring = true)
+            val wordmarkTop = composeRule.onNodeWithText("Sporkdown", substring = true)
                 .fetchSemanticsNode().positionInRoot.y
             assertTrue(
                 "wordmark top $wordmarkTop px must not be above the gear's bottom $gearBottom px ($count recents)",

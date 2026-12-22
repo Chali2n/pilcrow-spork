@@ -176,7 +176,7 @@ class TextMateCodeHighlighter(private val openAsset: (String) -> InputStream) : 
             cachedRuns(scopeName, code)?.let { return it }
             val grammar = grammarFor(scopeName) ?: return emptyList()
             val runs = runCatching { tokenizeBlock(grammar, code, isActive) }
-                .onFailure { Log.w(TAG, "tokenise failed for $scopeName: ${it.message}") }
+                .onFailure { Log.w(TAG, "tokenise failed: ${it.javaClass.simpleName}") }
                 .getOrDefault(emptyList())
             runs?.also { synchronized(cacheLock) { cache.put(scopeName, code, it) } }
         }
@@ -186,7 +186,7 @@ class TextMateCodeHighlighter(private val openAsset: (String) -> InputStream) : 
         if (scopeName !in GRAMMAR_ASSETS) return null
         return grammars.getOrPut(scopeName) {
             runCatching { registry.loadGrammar(scopeName) }
-                .onFailure { Log.w(TAG, "grammar $scopeName failed to load: ${it.message}") }
+                .onFailure { Log.w(TAG, "grammar failed to load: ${it.javaClass.simpleName}") }
                 .getOrNull()
         }
     }

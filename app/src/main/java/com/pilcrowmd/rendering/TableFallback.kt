@@ -35,8 +35,8 @@ internal class TableFallback(
         val failed = context.getString(R.string.render_table_failed)
         val rowsText = try {
             tabSeparatedRows(node, cellText)
-        } catch (e: OutOfMemoryError) {
-            Log.e("TableBlockEntry", "no memory for the table as text: ${e.message}", e)
+        } catch (_: OutOfMemoryError) {
+            Log.e("TableBlockEntry", "no memory for the table as text")
             ""
         }
         val body = if (rowsText.isEmpty()) failed else failed + BLANK_LINE + rowsText

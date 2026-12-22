@@ -5,11 +5,13 @@ package com.pilcrowmd.repository
 
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
  * M-93: folder access over the Storage Access Framework.
@@ -23,8 +25,11 @@ import kotlinx.coroutines.withContext
  * download or another app's share, is placed by name instead: the first granted folder whose top
  * level holds a file with the note's name and size is taken as the note's folder.
  */
-class LocalFolderAccessRepository(private val tree: DocumentTree, private val sdkInt: Int = Build.VERSION.SDK_INT) :
-    FolderAccessRepository {
+class LocalFolderAccessRepository(
+    private val tree: DocumentTree,
+    private val sdkInt: Int = Build.VERSION.SDK_INT,
+    private val directRoot: File? = runCatching { Environment.getExternalStorageDirectory() }.getOrNull(),
+) : FolderAccessRepository {
 
     override suspend fun grantedFolders(): List<Uri> = withContext(Dispatchers.IO) {
         runCatching { tree.persistedTrees() }.getOrDefault(emptyList())
@@ -58,6 +63,9 @@ class LocalFolderAccessRepository(private val tree: DocumentTree, private val sd
     @Suppress("SwallowedException")
     override suspend fun resolve(noteUri: Uri, relativePath: String): ImageLookup = withContext(Dispatchers.IO) {
         val segments = segmentsOf(relativePath) ?: return@withContext ImageLookup.Unavailable
+        if (noteUri.scheme.equals("file", ignoreCase = true)) {
+            return@withContext resolveDirect(noteUri, segments)
+        }
         val (treeUri, chain) = locate(noteUri)
             ?: return@withContext when (folderFor(noteUri)) {
                 is NoteFolder.NeedsGrant, is NoteFolder.Unlocated -> ImageLookup.NeedsFolder
@@ -69,6 +77,22 @@ class LocalFolderAccessRepository(private val tree: DocumentTree, private val sd
             // The grant went away between the check and the walk (revoked, or pruned by Android).
             ImageLookup.NeedsFolder
         }
+    }
+
+    /**
+     * Resolves a relative path beside a direct-path (file://) note, bounded at shared storage:
+     * the note and the picture must both stay under [directRoot], and only a readable file resolves.
+     */
+    private fun resolveDirect(noteUri: Uri, segments: List<String>): ImageLookup {
+        val root = directRoot?.let { runCatching { it.canonicalFile }.getOrNull() } ?: return ImageLookup.Unavailable
+        val note = noteUri.path?.let { runCatching { File(it).canonicalFile }.getOrNull() } ?: return ImageLookup.Unavailable
+        if (!note.toPath().startsWith(root.toPath())) return ImageLookup.Unavailable
+        val base = note.parentFile ?: return ImageLookup.Unavailable
+        val candidate = runCatching { File(base, segments.joinToString(File.separator)).canonicalFile }.getOrNull()
+            ?: return ImageLookup.Unavailable
+        if (!candidate.toPath().startsWith(root.toPath())) return ImageLookup.Unavailable
+        if (!candidate.isFile || !candidate.canRead()) return ImageLookup.Unavailable
+        return ImageLookup.Found(Uri.fromFile(candidate))
     }
 
     /** From the note's folder down [segments]; [folders] runs from the tree root to that folder. */

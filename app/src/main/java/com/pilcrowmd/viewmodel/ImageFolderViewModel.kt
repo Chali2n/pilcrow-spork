@@ -204,7 +204,7 @@ class ImageFolderViewModel(
     private fun picturesIn(model: ReaderModel): Int = try {
         countRelativeImages(model)
     } catch (e: OutOfMemoryError) {
-        android.util.Log.e("ImageFolderViewModel", "picture count ran out of memory", e)
+        android.util.Log.e("ImageFolderViewModel", "picture count ran out of memory")
         0
     }
 

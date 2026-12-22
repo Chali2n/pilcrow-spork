@@ -1,8 +1,8 @@
-PilcrowMD to piękny czytnik i edytor Markdown na Androida, bez rozpraszaczy. Otwórz plik .md i zobacz go jako czystą stronę: szeryfowa czcionka, spokojny ciemny motyw i dużo miejsca, więc nawet długie dokumenty dobrze się czyta na telefonie.
+Sporkdown to piękny czytnik i edytor Markdown na Androida, bez rozpraszaczy. Otwórz plik .md i zobacz go jako czystą stronę: szeryfowa czcionka, spokojny ciemny motyw i dużo miejsca, więc nawet długie dokumenty dobrze się czyta na telefonie.
 
-Aplikacja powstała z myślą o Markdownie, który spotykasz na co dzień: odpowiedziach asystentów AI, plikach README, dokumentacji technicznej, notatkach i specyfikacjach. Zapisz odpowiedź z czatu AI jako Markdown, a PilcrowMD pokaże nagłówki, listy, tabele, kod i wzory czytelnie, a nie jako surowe znaczki.
+Aplikacja powstała z myślą o Markdownie, który spotykasz na co dzień: odpowiedziach asystentów AI, plikach README, dokumentacji technicznej, notatkach i specyfikacjach. Zapisz odpowiedź z czatu AI jako Markdown, a Sporkdown pokaże nagłówki, listy, tabele, kod i wzory czytelnie, a nie jako surowe znaczki.
 
-DLACZEGO PILCROWMD
+DLACZEGO SPORKDOWN
 
 - Przede wszystkim przyjemne czytanie. Szeryfowa czcionka, spokojny ciemny motyw, ciepły kremowy jasny motyw i układ stworzony do czytania, a nie ciasny edytor kodu.
 - Za darmo, bez reklam, bez konta, bez śledzenia. Bez analityki i raportów o awariach. Open source (GPL-3.0).
@@ -47,4 +47,4 @@ DLA KOGO
 - Specyfikacje techniczne, notatki i dokumenty ze spotkań
 - Dla każdego, kto pracuje z plikami .md lub .markdown
 
-PilcrowMD otwiera pliki .md, .markdown i .txt. Bez rejestracji, bez reklam. Najprostszy sposób na czytanie i edycję Markdownu na Androidzie.
+Sporkdown otwiera pliki .md, .markdown i .txt. Bez rejestracji, bez reklam. Najprostszy sposób na czytanie i edycję Markdownu na Androidzie.

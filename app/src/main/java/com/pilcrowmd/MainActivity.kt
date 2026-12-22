@@ -169,11 +169,11 @@ class MainActivity : AppCompatActivity() {
                 if (write) read or Intent.FLAG_GRANT_WRITE_URI_PERMISSION else read,
             )
         } catch (e: SecurityException) {
-            if (write) takePermission(uri, write = false) else Log.w("MainActivity", "No persistent read for $uri", e)
+            if (write) takePermission(uri, write = false) else Log.w("MainActivity", "No persistent read permission: ${e.javaClass.simpleName}")
         } catch (e: Exception) {
             // Some file managers don't support persistent permissions; fail gracefully.
             // File still loads in this session but won't be re-openable after app restart.
-            Log.w("MainActivity", "Could not take persistent permission for $uri", e)
+            Log.w("MainActivity", "Could not take persistent permission: ${e.javaClass.simpleName}")
         }
     }
 

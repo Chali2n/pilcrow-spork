@@ -14,7 +14,7 @@ import com.pilcrowmd.R
 internal const val CONTACT_EMAIL = "pilcrowmd@gmail.com"
 
 /** The GitHub issue chooser (bug report, feature request). */
-internal const val ISSUE_REPORT_URL = "https://github.com/pilcrowmd/pilcrow/issues/new/choose"
+internal const val ISSUE_REPORT_URL = "https://github.com/Chali2n/pilcrow-spork/issues/new/choose"
 
 /**
  * Open the user's email app with a new message to [CONTACT_EMAIL]. Nothing is sent unless the user
@@ -27,8 +27,8 @@ internal const val ISSUE_REPORT_URL = "https://github.com/pilcrowmd/pilcrow/issu
  * return null without a `<queries>` entry (see [openStoreListing]).
  */
 fun openEmailUs(context: Context) {
-    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$CONTACT_EMAIL?subject=" + Uri.encode("PilcrowMD")))
-        .putExtra(Intent.EXTRA_SUBJECT, "PilcrowMD")
+    val intent = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$CONTACT_EMAIL?subject=" + Uri.encode("Sporkdown")))
+        .putExtra(Intent.EXTRA_SUBJECT, "Sporkdown")
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     startOrToast(context, intent, context.getString(R.string.contact_no_email_app, CONTACT_EMAIL))
 }
@@ -41,7 +41,7 @@ fun openEmailUs(context: Context) {
 fun openIssueReport(context: Context) {
     val intent = Intent(Intent.ACTION_VIEW, Uri.parse(ISSUE_REPORT_URL))
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-    val fallback = context.getString(R.string.contact_no_browser, "github.com/pilcrowmd/pilcrow/issues")
+    val fallback = context.getString(R.string.contact_no_browser, "github.com/Chali2n/pilcrow-spork/issues")
     startOrToast(context, intent, fallback)
 }
 

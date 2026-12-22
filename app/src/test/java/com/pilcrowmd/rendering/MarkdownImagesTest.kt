@@ -99,22 +99,48 @@ class MarkdownImagesTest {
     }
 
     @Test
-    fun `a readable content URI renders as a bitmap`() {
+    fun `an absolute content URI becomes the placeholder without reading it`() {
         val uri = Uri.parse("content://com.pilcrowmd.test/images/photo.png")
         shadowOf(context.contentResolver).registerInputStream(uri, ByteArrayInputStream(png(24, 12)))
 
         val result = awaitResult(render("![Photo]($uri)"))
 
-        val bitmap = (result as BitmapDrawable).bitmap
-        assertEquals(24, bitmap.width)
-        assertEquals(12, bitmap.height)
+        assertEquals("Photo", (result as ImagePlaceholderDrawable).label)
     }
 
     @Test
     fun `a missing file becomes the placeholder with its alt text`() {
-        val result = awaitResult(render("![Hut at dusk](content://com.pilcrowmd.test/missing.png)"))
+        val missing = java.io.File(context.cacheDir, "missing-image.png")
+        lookups["images/missing.png"] = ImageLookup.Found(Uri.fromFile(missing))
+
+        val result = awaitResult(render("![Hut at dusk](images/missing.png)"))
 
         assertEquals("Hut at dusk", (result as ImagePlaceholderDrawable).label)
+    }
+
+    @Test
+    fun `a relative path beside a direct-path note renders from disk`() {
+        val dir = java.nio.file.Files.createTempDirectory("sporkdown-img").toFile()
+        val image = java.io.File(dir, "hut.png").apply { writeBytes(png(32, 16)) }
+        try {
+            val directMarkwon = buildPilcrowMarkwon(
+                context,
+                images = ReaderImages(
+                    MarkdownImageLoader.createImageLoader(
+                        context,
+                        relativeImages = RelativeImageResolver { _, _ -> ImageLookup.Found(Uri.fromFile(image)) },
+                    ),
+                    ImageBase().apply { noteUri = Uri.fromFile(java.io.File(dir, "note.md")) },
+                ),
+            )
+
+            val bitmap = (awaitResult(render(directMarkwon, "![Hut](images/hut.png)")) as BitmapDrawable).bitmap
+
+            assertEquals(32, bitmap.width)
+            assertEquals(16, bitmap.height)
+        } finally {
+            dir.deleteRecursively()
+        }
     }
 
     @Test
@@ -214,7 +240,7 @@ class MarkdownImagesTest {
     }
 
     /** Renders [markdown] into a TextView, which schedules its images, and returns the one image. */
-    private fun render(markdown: String): AsyncDrawable {
+    private fun render(markdown: String, markwon: Markwon = this.markwon): AsyncDrawable {
         val textView = TextView(context)
         markwon.setMarkdown(textView, markdown)
         val spans = (textView.text as Spanned).getSpans(0, textView.text.length, AsyncDrawableSpan::class.java)

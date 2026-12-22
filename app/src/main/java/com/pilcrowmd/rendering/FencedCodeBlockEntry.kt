@@ -180,7 +180,7 @@ class FencedCodeBlockEntry(
             bindSurface(holder, node, piece)
         } catch (e: Exception) {
             // Graceful-ignore: never crash the adapter on a bad/unsupported block (Safeguard 3).
-            Log.e("FencedCodeBlockEntry", "render failed: ${e.message}", e)
+            Log.e("FencedCodeBlockEntry", "render failed: ${e.javaClass.simpleName}")
             // A piece that failed shows the message as an ordinary block would, off its block's views.
             holder.resetPiece()
             holder.codeView.text = context.getString(R.string.render_code_block_failed)
@@ -469,7 +469,7 @@ private fun ClipboardManager.copyPlainText(label: String, text: CharSequence): B
     if (generateSequence<Throwable>(e) { it.cause }.take(MAX_CAUSES).none { it is TransactionTooLargeException }) {
         throw e
     }
-    Log.w("FencedCodeBlockEntry", "Copy refused: ${text.length} chars is too large for the clipboard", e)
+    Log.w("FencedCodeBlockEntry", "Copy refused: ${text.length} chars, ${e.javaClass.simpleName}")
     false
 }
 

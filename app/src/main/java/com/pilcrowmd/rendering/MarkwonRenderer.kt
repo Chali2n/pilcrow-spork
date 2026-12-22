@@ -246,7 +246,7 @@ class MarkwonRenderer(
             // read the asset on the main thread.
             emoji.matchAt(":smile:", 0)
         } catch (e: Exception) {
-            Log.w("MarkwonRenderer", "font pre-warm failed (acceptable): ${e.message}")
+            Log.w("MarkwonRenderer", "font pre-warm failed (acceptable): ${e.javaClass.simpleName}")
         }
     }
 
@@ -440,10 +440,10 @@ internal fun buildPilcrowMarkwon(
                     .inlinesEnabled(true) // render `$$…$$` inline within a paragraph
                     .blocksEnabled(true) // Enable block $$…$$ (rendered via inline or LatexBlockEntry)
                     .blocksLegacy(false) // Use 4.3.0+ parsing
-                    .errorHandler { latex, error ->
+                    .errorHandler { _, error ->
                         // Graceful fallback (Safeguard 3): return null to render raw $…$ text
                         // instead of crashing the adapter. The error is logged in the span layer.
-                        Log.w("JLatexMath", "parse error for LaTeX '$latex': ${error.message}")
+                        Log.w("JLatexMath", "LaTeX parse error: ${error.javaClass.simpleName}")
                         null
                     }
                     // Async rendering: use a background executor (ForkJoinPool) to avoid ANR on main thread
@@ -456,7 +456,7 @@ internal fun buildPilcrowMarkwon(
         builder.usePlugin(MathSourceFallbackPlugin(mathPlugin))
     } catch (e: Exception) {
         // If ext-latex is missing or incompatible, log and skip it
-        Log.e("MarkwonRenderer", "failed to load JLatexMathPlugin: ${e.message}")
+        Log.e("MarkwonRenderer", "failed to load JLatexMathPlugin: ${e.javaClass.simpleName}")
     }
 
     return builder

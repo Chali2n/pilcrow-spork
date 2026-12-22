@@ -26,9 +26,9 @@ import java.io.IOException
  *  - G5: recovery after a killed save must not overwrite a file another app changed in between.
  *  - G6: a save that fails before touching its target must not delete an older pending copy.
  *
- * Every case runs over a real temp file as the target. A killed save is made with
- * [LocalFileRepository.debugStageWithoutCommit] (slot committed, target truncated); the target is then
- * put into the state under test by writing to the file directly. All calls are `runBlocking` over
+ * Every case runs over a real temp file as the target. A killed save is staged through the production
+ * journal (slot committed, target truncated); the target is then put into the state under test by
+ * writing to the file directly. All calls are `runBlocking` over
  * suspend functions that really complete, and each case first asserts the state it starts from, so an
  * outcome that already held before the call cannot make it pass.
  */
@@ -65,7 +65,7 @@ class LocalFileRepositoryFreshnessTest {
     /** A save killed after its slot was committed and the target truncated. */
     private fun killedSave(repo: LocalFileRepository, content: String) = runBlocking {
         assertEquals("fixture: the target starts as the original", ORIGINAL, target.readText())
-        assertTrue(repo.debugStageWithoutCommit(uri, content).isSuccess)
+        stageCrashedSave(walBaseDir, uri, content, target, baseline = ByteFingerprint.of(ORIGINAL))
         assertEquals("fixture: the kill truncated the target", "", target.readText())
         assertEquals("fixture: the slot is stranded", 1, repo.strandedSlots().getOrThrow().size)
     }
@@ -135,7 +135,7 @@ class LocalFileRepositoryFreshnessTest {
         // target keeps its original text.
         val sink = tempFolder.newFile("sink.md")
         every { resolver.openFileDescriptor(uri, "wt") } answers { SaveFaultRig.openWt(sink) }
-        assertTrue(repo.debugStageWithoutCommit(uri, STAGED).isSuccess)
+        stageCrashedSave(walBaseDir, uri, STAGED, sink, baseline = ByteFingerprint.of(ORIGINAL))
         assertEquals("fixture: the target still holds its original text", ORIGINAL, target.readText())
         assertEquals("fixture: the slot is stranded", 1, repo.strandedSlots().getOrThrow().size)
         stubReadAndTruncatingWrite(uri, target)

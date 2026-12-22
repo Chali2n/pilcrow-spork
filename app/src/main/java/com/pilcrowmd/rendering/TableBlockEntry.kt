@@ -114,12 +114,12 @@ class TableBlockEntry(
             layoutRows(table, rows, columnWidths)
         } catch (e: Exception) {
             // Graceful-ignore: never crash on a malformed table (Safeguard 3).
-            Log.e("TableBlockEntry", "render failed: ${e.message}", e)
+            Log.e("TableBlockEntry", "render failed: ${e.javaClass.simpleName}")
             fallback.show(holder.table, node, ::plainText)
-        } catch (e: OutOfMemoryError) {
+        } catch (_: OutOfMemoryError) {
             // An Error, so the catch above does not see it, and on the main thread it ends the process.
             // The partly built cells are unreachable once the try is left; the text below is small.
-            Log.e("TableBlockEntry", "render ran out of memory: ${e.message}", e)
+            Log.e("TableBlockEntry", "render ran out of memory")
             fallback.show(holder.table, node, ::plainText)
         }
     }
