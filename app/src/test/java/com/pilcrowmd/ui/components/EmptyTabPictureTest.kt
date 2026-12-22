@@ -78,7 +78,7 @@ class EmptyTabPictureTest {
      * and the label sits beside the buttons, left of them (S8-A157).
      */
     private fun assertPictureBetweenTextAndLabel() {
-        FilePanelTab.entries.forEach { tab ->
+        emptyTabTabs.forEach { tab ->
             show(tab)
             val picture = composeRule.onNodeWithTag(EMPTY_PICTURE_TAG, useUnmergedTree = true).fetchSemanticsNode()
             val described = picture.config.getOrElseNullable(SemanticsProperties.ContentDescription) { null }
@@ -117,7 +117,7 @@ class EmptyTabPictureTest {
     @Test
     @Config(qualifiers = SHORT_PORTRAIT)
     fun aShortPhoneNeverDrawsThePictureOverTheTextTheLabelOrTheButtons() {
-        FilePanelTab.entries.forEach { tab ->
+        emptyTabTabs.forEach { tab ->
             show(tab)
             val picture = composeRule.onAllNodesWithTag(EMPTY_PICTURE_TAG, useUnmergedTree = true)
                 .fetchSemanticsNodes().singleOrNull()?.boundsInRoot
@@ -263,6 +263,12 @@ class EmptyTabPictureTest {
         }
     }
 }
+
+/**
+ * The tabs that use EmptyTab and its tilted picture. Stage 1c's Explorer tab has its own states
+ * (access explanation, roots, directory listing) and never draws the empty-list picture.
+ */
+private val emptyTabTabs = FilePanelTab.entries.filter { it != FilePanelTab.EXPLORER }
 
 /** The buttons of each tab that has them (S8-A157). */
 private val tabButtons = mapOf(
