@@ -30,8 +30,8 @@ This build may change hands between agents, so the repository is the memory. Wor
 
 ## Rename (Stage 0, small)
 
-- New `applicationId` so the fork installs beside PilcrowMD (working placeholder: `com.san.pilcrowspork` — flag it in your report as owner-confirmable). Keep the code package/namespace as upstream to avoid import churn.
-- New app name (working name: "Pilcrow Spork") in `app_name` / `file_panel_title` and launcher icons replaced with a simple distinct icon.
+- New `applicationId` so the fork installs beside PilcrowMD (working placeholder: `com.san.sporkdown` — flag it in your report as owner-confirmable). Keep the code package/namespace as upstream to avoid import churn.
+- New app name "Sporkdown" (repo stays `pilcrow-spork`) in `app_name` / `file_panel_title` and launcher icons replaced with a simple distinct icon.
 - The About/contact links point to the fork's own issue tracker placeholder; the store-listing link follows the new applicationId automatically.
 
 ## Wide filesystem access
