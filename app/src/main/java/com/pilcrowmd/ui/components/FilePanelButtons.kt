@@ -62,7 +62,7 @@ import com.pilcrowmd.viewmodel.PanelFolderUi
  * and, above it, a smaller New file; My folders has Add folder; inside a folder, New file here.
  * Favorites has none.
  */
-internal enum class FilePanelButtons { RECENT, ADD_FOLDER, NEW_FILE_HERE }
+internal enum class FilePanelButtons { RECENT, ADD_FOLDER, NEW_FILE_HERE, EXPLORER_NOTE }
 
 /**
  * The buttons whose height [tab] keeps free under its list, or null where nothing uses that room (the
@@ -77,6 +77,16 @@ internal fun buttonRoomOf(tab: FilePanelTab, state: FilePanelState): FilePanelBu
         is PanelFolderUi.Shown -> FilePanelButtons.NEW_FILE_HERE
         else -> null
     }
+    FilePanelTab.EXPLORER -> if (
+        state.explorer.accessGranted &&
+        state.explorer.place != null &&
+        !state.explorer.unreadable &&
+        !state.explorer.missing
+    ) {
+        FilePanelButtons.EXPLORER_NOTE
+    } else {
+        null
+    }
 }
 
 /** The buttons [tab] shows now: none while a restore runs (M-115), nor before a folder's level is shown. */
@@ -87,6 +97,18 @@ internal fun shownButtonsOf(tab: FilePanelTab, state: FilePanelState): FilePanel
         state.openFolder == null -> FilePanelButtons.ADD_FOLDER
         state.openFolder is PanelFolderUi.Shown && !state.isLoading -> FilePanelButtons.NEW_FILE_HERE
         else -> null
+    }
+    FilePanelTab.EXPLORER -> if (
+        state.explorer.accessGranted &&
+        state.explorer.place != null &&
+        !state.explorer.loading &&
+        !state.explorer.unreadable &&
+        !state.explorer.missing &&
+        !state.isLoading
+    ) {
+        FilePanelButtons.EXPLORER_NOTE
+    } else {
+        null
     }
 }
 
@@ -109,7 +131,8 @@ internal fun PanelBody(
 ) {
     val roomOf = buttonRoomOf(selected, state)
     val shown = shownButtonsOf(selected, state)
-    val writable = state.openFolderWritable
+    // A read-only Explorer folder dims its Create note button, as My folders does; the list is then still shown.
+    val writable = if (selected == FilePanelTab.EXPLORER) state.explorer.writable else state.openFolderWritable
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         // The buttons keep BUTTONS_START free on their left, so a long label wraps before it crosses it.
         val loose = constraints.copy(
@@ -161,6 +184,12 @@ private fun ButtonStack(buttons: FilePanelButtons, writable: Boolean, actions: F
                 R.string.file_panel_new_file_here,
                 Icons.AutoMirrored.Outlined.NoteAdd,
                 actions.onNewFileHere,
+                enabled = writable,
+            )
+            FilePanelButtons.EXPLORER_NOTE -> MainButton(
+                R.string.explorer_create_note,
+                Icons.AutoMirrored.Outlined.NoteAdd,
+                actions.onExplorerCreateNote,
                 enabled = writable,
             )
         }

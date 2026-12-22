@@ -264,6 +264,10 @@
     <string name="file_panel_tab_recent">Recent</string>
     <!-- File panel, bottom navigation tab: the folders the reader added. Plural noun phrase, short. -->
     <string name="file_panel_tab_folders">My folders</string>
+    <string name="file_panel_tab_explorer">Explorer</string>
+    <string name="file_panel_empty_explorer">Nothing here yet</string>
+    <string name="file_panel_empty_explorer_hint">Choose a folder above to browse its files.</string>
+    <string name="file_panel_add_hint_explorer">Create a note</string>
     <!-- File panel, Favorites tab with nothing in it yet. A statement. -->
     <string name="file_panel_empty_favorites">Star a file to keep it here.</string>
     <!-- File panel, Recent tab with nothing in it yet. A statement. -->
@@ -358,6 +362,19 @@
     <!-- S8-A143 T9: New file here, the button inside a folder of My folders (S8-A157: labelled, was a +). -->
     <!-- The label of the button inside a folder, and the title of its dialog. Spec word list. -->
     <string name="file_panel_new_file_here">New file here</string>
+    <string name="explorer_create_note">Create note here</string>
+    <string name="explorer_path_separator" translatable="false"> › </string>
+    <string name="explorer_access_title">Browse all files</string>
+    <string name="explorer_access_body">Explorer browses shared storage by folder, including Documents and Downloads. Android needs All files access to show these folders.</string>
+    <string name="explorer_access_note">Recent, Favorites and My folders work without it.</string>
+    <string name="explorer_access_button">Allow all files access</string>
+    <string name="explorer_show_hidden">Show hidden files</string>
+    <string name="explorer_roots_storage">Storage</string>
+    <string name="explorer_roots_quick">Quick access</string>
+    <string name="explorer_removable">Removable storage</string>
+    <string name="explorer_unreadable">Android keeps this folder private, so its files can\'t be shown here.</string>
+    <string name="explorer_missing">This folder can\'t be found.</string>
+    <string name="explorer_empty">This folder is empty.</string>
     <!-- Label of the name field in the New file here dialog. ".md" is added after the name when it has no Markdown ending. -->
     <string name="file_panel_new_file_name">Name</string>
     <!-- Button of the New file here dialog that makes the file. Imperative. -->

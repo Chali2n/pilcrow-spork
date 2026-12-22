@@ -100,6 +100,8 @@ private fun FilePanelTab.picture(dark: Boolean): Int = when (this) {
     FilePanelTab.FAVORITES -> if (dark) R.drawable.empty_pic_favorites_dark else R.drawable.empty_pic_favorites_light
     FilePanelTab.RECENT -> if (dark) R.drawable.empty_pic_recent_dark else R.drawable.empty_pic_recent_light
     FilePanelTab.MY_FOLDERS -> if (dark) R.drawable.empty_pic_folders_dark else R.drawable.empty_pic_folders_light
+    // Stage 1c: the Explorer keeps the folder shot when its list is empty.
+    FilePanelTab.EXPLORER -> if (dark) R.drawable.empty_pic_folders_dark else R.drawable.empty_pic_folders_light
 }
 
 /** Turned back [TILT_DEGREES] about the bottom edge, rounded, and faded from the top. */

@@ -19,6 +19,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pilcrowmd.BuildConfig
 import com.pilcrowmd.ui.screen.MainScreen
+import com.pilcrowmd.viewmodel.ExplorerViewModel
 import com.pilcrowmd.viewmodel.FilePanelViewModel
 import com.pilcrowmd.viewmodel.ImageFolderViewModel
 import com.pilcrowmd.viewmodel.MarkdownViewModel
@@ -264,6 +265,12 @@ fun PilcrowApp(
             // S8-A142: the file panel's Favorites; built only when the panel can show.
             filePanelViewModel = if (BuildConfig.FILE_PANEL) {
                 viewModel(factory = FilePanelViewModel.provideFactory(container))
+            } else {
+                null
+            },
+            // Stage 1c: the Explorer tab's listing and All-files access state.
+            explorerViewModel = if (BuildConfig.FILE_PANEL) {
+                viewModel(factory = ExplorerViewModel.provideFactory(container))
             } else {
                 null
             },

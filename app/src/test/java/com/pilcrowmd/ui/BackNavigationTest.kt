@@ -337,4 +337,35 @@ class BackNavigationTest {
     fun hidingThePanelIsAnActingPressForTheWaitingFlag() {
         assertEquals(false, returnAfterCloseFor(BackIntent.HidePanel, handedOver = true, current = true))
     }
+
+    // ── Stage 1c ───────────────────────────────────────────────────────────────────────────────
+
+    @Test
+    fun backGoesUpInTheExplorerBeforeClosingItsDrawerOrTouchingTheDocument() {
+        val inFolder = root.copy(hasDocument = true, explorerDrawerOpen = true, explorerUpAvailable = true)
+        assertEquals(BackIntent.ExplorerUp, resolveBackIntent(inFolder))
+        assertEquals(
+            "at the roots view the drawer closes",
+            BackIntent.CloseExplorerDrawer,
+            resolveBackIntent(inFolder.copy(explorerUpAvailable = false)),
+        )
+        assertEquals(
+            "the control: without the Explorer drawer, the TOC drawer closes",
+            BackIntent.CloseDrawer,
+            resolveBackIntent(inFolder.copy(explorerUpAvailable = false, explorerDrawerOpen = false, drawerOpen = true)),
+        )
+        assertEquals(
+            "and with neither, the document closes",
+            BackIntent.CloseFile,
+            resolveBackIntent(inFolder.copy(explorerUpAvailable = false, explorerDrawerOpen = false)),
+        )
+    }
+
+    @Test
+    fun explorerUpLeadsTheOverlaysPerStage1c() {
+        val inFolder = root.copy(hasDocument = true, explorerUpAvailable = true, drawerOpen = true, explorerDrawerOpen = true)
+        assertEquals(BackIntent.ExplorerUp, resolveBackIntent(inFolder))
+        assertEquals(BackIntent.ExplorerUp, resolveBackIntent(inFolder.copy(showFiles = true)))
+        assertEquals(BackIntent.CloseExplorerDrawer, resolveBackIntent(inFolder.copy(explorerUpAvailable = false, showFiles = true)))
+    }
 }

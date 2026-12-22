@@ -141,6 +141,17 @@ fun FilePanel(
                     onDismiss = actions.onNewFileDismiss,
                 )
             }
+            // Stage 1c: the Explorer's Create note here dialog, in the folder the button stands in.
+            if (selected == FilePanelTab.EXPLORER && state.explorerNewFileOpen &&
+                state.explorer.accessGranted && state.explorer.place != null
+            ) {
+                NewFileDialog(
+                    state = state.explorer.newNote,
+                    onCreate = actions.onCreateExplorerNote,
+                    onEdited = actions.onExplorerNewNoteEdited,
+                    onDismiss = actions.onExplorerNewFileDismiss,
+                )
+            }
             FolderMessageToast(state.folderMessage, actions.onFolderMessageShown, Modifier.align(Alignment.Center))
         }
 
@@ -223,6 +234,13 @@ internal const val DIVIDER_ALPHA = 0.2f
 private fun TabList(selected: FilePanelTab, state: FilePanelState, actions: FilePanelActions, room: DpSize) {
     val full = Modifier.fillMaxSize()
     when {
+        selected == FilePanelTab.EXPLORER -> ExplorerTab(
+            state = state,
+            actions = actions,
+            clearance = room.height,
+            openDocumentUri = state.openDocumentUri,
+            modifier = full,
+        )
         selected == FilePanelTab.RECENT && state.recentRows.isNotEmpty() ->
             RecentList(state = state, actions = actions, clearance = room.height, modifier = full)
         selected == FilePanelTab.FAVORITES && state.favoriteRows.isNotEmpty() ->

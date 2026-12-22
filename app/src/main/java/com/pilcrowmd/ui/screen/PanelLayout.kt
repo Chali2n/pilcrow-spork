@@ -23,8 +23,14 @@ enum class PanelLayout { ONE_PANE, TWO_PANE }
 /** S8-A144 T10: the smallest width, in dp, of a tablet. A phone in landscape stays under it (S24+: 384). */
 internal const val TABLET_SMALLEST_WIDTH_DP = 600
 
-/** S8-A144 T10: the width of the file panel beside the document. */
+/** S8-A144 T10: the width of the file panel beside the document on a tablet. */
 internal val PANEL_PANE_WIDTH = 360.dp
+
+/** Stage 1c: the narrower Explorer panel width a phone landscape pins beside the document. */
+internal val EXPLORER_PANE_WIDTH = 300.dp
+
+/** Stage 1c: the width of the Explorer drawer on a phone (portrait, or landscape too narrow to pin). */
+internal val EXPLORER_DRAWER_WIDTH = 300.dp
 
 /**
  * S8-A144 T11: the narrowest the document may get beside the shown panel: what the widest reader toolbar
@@ -35,6 +41,9 @@ internal val MIN_DOCUMENT_PANE_WIDTH = 400.dp
 
 /** S8-A144 T11: whether a window [widthDp] wide leaves the document its [MIN_DOCUMENT_PANE_WIDTH] beside the panel. */
 private fun fitsBesidePanel(widthDp: Int): Boolean = widthDp.dp >= PANEL_PANE_WIDTH + 1.dp + MIN_DOCUMENT_PANE_WIDTH
+
+/** Stage 1c: whether a phone landscape window [widthDp] wide fits the Explorer panel plus the document. */
+internal fun fitsExplorerPanel(widthDp: Int): Boolean = widthDp.dp >= EXPLORER_PANE_WIDTH + 1.dp + MIN_DOCUMENT_PANE_WIDTH
 
 /**
  * S8-A144 T10, T11: two panes only with the file panel on and on a tablet ([smallestWidthDp] at least
@@ -53,16 +62,26 @@ fun panelLayoutFor(
 ): PanelLayout {
     val tablet = enabled && smallestWidthDp >= TABLET_SMALLEST_WIDTH_DP
     val shownBesideDocument = panelShown && documentOpen && fitsBesidePanel(widthDp)
-    return if (tablet && (widthDp > heightDp || shownBesideDocument)) PanelLayout.TWO_PANE else PanelLayout.ONE_PANE
+    if (tablet) {
+        return if (widthDp > heightDp || shownBesideDocument) PanelLayout.TWO_PANE else PanelLayout.ONE_PANE
+    }
+    // Stage 1c: on a phone the Explorer panel pins beside the document in landscape when it fits at
+    // its narrower width; everywhere else it is a slide-in drawer and the document fills the screen.
+    val pinnedExplorer = enabled && panelShown && documentOpen && widthDp > heightDp && fitsExplorerPanel(widthDp)
+    return if (pinnedExplorer) PanelLayout.TWO_PANE else PanelLayout.ONE_PANE
 }
 
 /**
- * S8-A144 T11: whether the reader's toolbar has the Files button: the file panel on, a tablet, not in
- * landscape (where the panel always stands beside the document), and wide enough that the document keeps
- * its [MIN_DOCUMENT_PANE_WIDTH] beside the panel (761 dp). A narrower tablet behaves as a phone does.
+ * S8-A144 T11, Stage 1c: whether the reader's toolbar has the Files button. On a phone the button is
+ * always offered (it opens the Explorer drawer, or pins it in landscape when it fits). On a tablet it
+ * is as upstream: portrait only, and wide enough that the document keeps [MIN_DOCUMENT_PANE_WIDTH]
+ * beside the 360 dp panel (761 dp).
  */
-fun panelToggleAvailableFor(enabled: Boolean, smallestWidthDp: Int, widthDp: Int, heightDp: Int): Boolean =
-    enabled && smallestWidthDp >= TABLET_SMALLEST_WIDTH_DP && widthDp <= heightDp && fitsBesidePanel(widthDp)
+fun panelToggleAvailableFor(enabled: Boolean, smallestWidthDp: Int, widthDp: Int, heightDp: Int): Boolean = when {
+    !enabled -> false
+    smallestWidthDp < TABLET_SMALLEST_WIDTH_DP -> true
+    else -> widthDp <= heightDp && fitsBesidePanel(widthDp)
+}
 
 /**
  * S8-A144 T11: whether the panel stands beside the document only because the button showed it, so Back
@@ -76,7 +95,13 @@ fun panelHideableFor(
     heightDp: Int,
     panelShown: Boolean,
     documentOpen: Boolean,
-): Boolean = panelToggleAvailableFor(enabled, smallestWidthDp, widthDp, heightDp) && panelShown && documentOpen
+): Boolean = when {
+    !panelShown || !documentOpen -> false
+    smallestWidthDp < TABLET_SMALLEST_WIDTH_DP ->
+        // Stage 1c: the phone's pinned Explorer panel, only in landscape and wide enough to fit.
+        enabled && widthDp > heightDp && fitsExplorerPanel(widthDp)
+    else -> panelToggleAvailableFor(enabled, smallestWidthDp, widthDp, heightDp)
+}
 
 /**
  * S8-A144 T11: the Files button's state after the document went from [wasOpen] to [isOpen]: it ends only
@@ -126,11 +151,16 @@ internal fun currentPanelLayout(
 @Composable
 fun rememberPanelShown(): MutableState<Boolean> = rememberSaveable { mutableStateOf(false) }
 
+/** Stage 1c: the panel width beside the document: 300 dp (Explorer) on a phone, 360 dp on a tablet. */
+internal fun panelPaneWidthFor(smallestWidthDp: Int): androidx.compose.ui.unit.Dp =
+    if (smallestWidthDp < TABLET_SMALLEST_WIDTH_DP) EXPLORER_PANE_WIDTH else PANEL_PANE_WIDTH
+
 /**
- * S8-A144 T10: the screen's panes. In [PanelLayout.TWO_PANE] the [panel] stands at the left at 360 dp,
- * then a 1 dp divider, then [content] takes the rest; otherwise [content] fills the screen and the
- * panel is not composed here (the caller shows it, as it always has). [content] gets the modifier that
- * sizes it and the layout in force. [panelShown] and [documentOpen] are passed to [panelLayoutFor] (T11).
+ * S8-A144 T10, Stage 1c: the screen's panes. In [PanelLayout.TWO_PANE] the [panel] stands at the left at
+ * [panelPaneWidthFor] (360 dp on a tablet, 300 dp for the phone's Explorer), then a 1 dp divider, then
+ * [content] takes the rest; otherwise [content] fills the screen and the panel is not composed here (the
+ * caller shows it, as it always has). [content] gets the modifier that sizes it and the layout in force.
+ * [panelShown] and [documentOpen] are passed to [panelLayoutFor] (T11).
  */
 @Suppress("LongParameterList") // the flag, the two T11 inputs and the two slots
 @Composable
@@ -143,9 +173,10 @@ internal fun PanelScaffold(
     content: @Composable (Modifier, PanelLayout) -> Unit,
 ) {
     val layout = currentPanelLayout(enabled, panelShown, documentOpen)
+    val paneWidth = panelPaneWidthFor(LocalConfiguration.current.smallestScreenWidthDp)
     Row(modifier = modifier) {
         if (layout == PanelLayout.TWO_PANE) {
-            panel(Modifier.width(PANEL_PANE_WIDTH).fillMaxHeight())
+            panel(Modifier.width(paneWidth).fillMaxHeight())
             Box(modifier = Modifier.width(1.dp).fillMaxHeight().background(mdColors().toolbarBorder))
         }
         content(Modifier.weight(1f).fillMaxHeight(), layout)

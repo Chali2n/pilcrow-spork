@@ -36,6 +36,12 @@ sealed interface BackIntent {
     /** Close the open TOC drawer. */
     data object CloseDrawer : BackIntent
 
+    /** Stage 1c: the Explorer is inside a folder: up one level, and from a root folder to the roots view. */
+    data object ExplorerUp : BackIntent
+
+    /** Stage 1c: close the phone's slide-in Explorer drawer. */
+    data object CloseExplorerDrawer : BackIntent
+
     /** Leave the Licenses sub-screen back to Settings (where it was opened from). */
     data object LicensesToSettings : BackIntent
 
@@ -112,6 +118,10 @@ data class BackNavState(
     val panelFolderOpen: Boolean = false,
     /** S8-A144 T11: the panel stands beside the open document only because the toolbar button showed it. */
     val panelShownBeside: Boolean = false,
+    /** Stage 1c: the Explorer panel (or drawer) is visible, on its tab, inside a folder. */
+    val explorerUpAvailable: Boolean = false,
+    /** Stage 1c: the phone's slide-in Explorer drawer is open. */
+    val explorerDrawerOpen: Boolean = false,
 )
 
 /** Resolve the single [BackIntent] for a Back press given the current [state]. */
@@ -119,6 +129,10 @@ fun resolveBackIntent(state: BackNavState): BackIntent = overlayIntent(state) ?:
 
 /** The surfaces drawn over the document or home screen, most specific first; null when none is open. */
 private fun overlayIntent(state: BackNavState): BackIntent? = when {
+    // Stage 1c: on the Explorer surface Back goes up a folder first, then closes the drawer or
+    // hides the panel; only then the existing intents apply.
+    state.explorerUpAvailable -> BackIntent.ExplorerUp
+    state.explorerDrawerOpen -> BackIntent.CloseExplorerDrawer
     state.showFiles -> BackIntent.CloseFiles
     state.searchVisible -> BackIntent.CloseSearch
     state.drawerOpen -> BackIntent.CloseDrawer
