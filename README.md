@@ -1,3 +1,9 @@
+# Pilcrow Spork
+
+> **Fork notice:** Pilcrow Spork is a fork of [PilcrowMD](https://github.com/pilcrowmd/pilcrow) (GPL-3.0-or-later), based on upstream 1.1.7 at commit `19a26436`. It adds wide filesystem access (Android All-files access, so Documents, Downloads and the rest of shared storage are browsable without picking a folder first) and a file-explorer side panel on phones, while keeping upstream's rendered reading view, editor, themes and crash-safe saving. Work in progress — see `HANDOFF.md` and `docs/stage-1-brief.md` on the `stage-1-explorer` branch. The upstream README follows unchanged below.
+
+---
+
 <div align="center">
 
 # PilcrowMD
