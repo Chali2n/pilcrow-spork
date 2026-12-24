@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Ukrainian translation (S8-A74). Volunteer review pending. -->
-    <string name="app_name">PilcrowMD</string>
+    <string name="app_name">Sporkdown</string>
     <string name="footnote_back_link">Назад до посилання на виноску</string>
     <string name="editor_accessibility_name">Текст Markdown</string>
     <string name="main_press_back_again_to_exit">Натисніть «Назад» ще раз, щоб вийти</string>
@@ -17,8 +17,8 @@
     <string name="main_toast_export_failed">Не вдалося експортувати</string>
     <string name="main_banner_not_utf8">Цей файл не в UTF-8, тож збереження змінить його.\nТоркніться, щоб зберегти копію…</string>
     <string name="main_banner_transient">Лише для читання: відкрито з іншого застосунку.\nТоркніться, щоб дозволити редагування або зберегти копію…</string>
-    <string name="main_banner_changed">Цей файл щойно змінено поза PilcrowMD. Торкніться, щоб перезавантажити.</string>
-    <string name="main_banner_changed_edits">Цей файл щойно змінено поза PilcrowMD.</string>
+    <string name="main_banner_changed">Цей файл щойно змінено поза Sporkdown. Торкніться, щоб перезавантажити.</string>
+    <string name="main_banner_changed_edits">Цей файл щойно змінено поза Sporkdown.</string>
     <string name="main_action_reload">Перезавантажити</string>
     <string name="main_action_keep_mine">Залишити мої</string>
     <string name="main_notice_updated">Оновлено іншим застосунком.</string>
@@ -27,10 +27,10 @@
     <string name="main_dialog_overwrite_text">Інший застосунок змінив цей файл. «Перезаписати» замінить ту версію вашою.</string>
     <string name="main_action_overwrite">Перезаписати</string>
     <string name="main_dialog_edit_title">Редагувати цей файл?</string>
-    <string name="main_dialog_edit_text">Застосунок, що надіслав цей файл, дозволяє PilcrowMD лише читати його.</string>
+    <string name="main_dialog_edit_text">Застосунок, що надіслав цей файл, дозволяє Sporkdown лише читати його.</string>
     <string name="main_action_allow_editing">Дозволити редагування</string>
     <string name="main_dialog_allow_editing_title">Дозволити редагування</string>
-    <string name="main_dialog_allow_editing_text">Android покаже ваші файли. Виберіть цей самий файл один раз, і відтоді PilcrowMD зможе зберігати в нього.</string>
+    <string name="main_dialog_allow_editing_text">Android покаже ваші файли. Виберіть цей самий файл один раз, і відтоді Sporkdown зможе зберігати в нього.</string>
     <string name="main_action_continue">Продовжити</string>
     <string name="main_dialog_not_same_file_title">Це не той самий файл</string>
     <string name="main_dialog_not_same_file_text">Вибраний файл відрізняється від відкритого тут, тож нічого не змінено.</string>
@@ -64,7 +64,7 @@
     <string name="main_view_as_markdown">Переглянути як Markdown</string>
     <string name="main_view_as_plain_text">Переглянути як звичайний текст</string>
     <string name="main_draft_title">Незбережені зміни в %1$s</string>
-    <string name="main_draft_text">PilcrowMD зберіг копію того, що ви ввели о %1$s. «Відновити» поверне її в редактор. Ваш файл залишиться без змін, доки ви не збережете.</string>
+    <string name="main_draft_text">Sporkdown зберіг копію того, що ви ввели о %1$s. «Відновити» поверне її в редактор. Ваш файл залишиться без змін, доки ви не збережете.</string>
     <string name="main_draft_text_file_changed">Цей файл змінився після внесення цих змін о %1$s. «Відновити» поверне збережений текст у редактор; ваш файл залишиться без змін, доки ви не збережете. Або збережіть цей текст як копію.</string>
     <string name="main_draft_restore">Відновити</string>
     <string name="main_recover_title">Відновлення незбережених файлів</string>
@@ -121,7 +121,7 @@
     <string name="welcome_clear_recents_message">Це видалить усі записи зі списку «Останні». Ваші файли не буде видалено.</string>
     <string name="welcome_clear_recents_confirm">Очистити все</string>
     <string name="welcome_clear_recents_cancel">Скасувати</string>
-    <string name="welcome_rating_title">Подобається PilcrowMD?</string>
+    <string name="welcome_rating_title">Подобається Sporkdown?</string>
     <string name="welcome_rating_not_now">Не зараз</string>
     <string name="welcome_rating_rate">Оцінити в Play</string>
     <string name="welcome_recent_header">Останні</string>
@@ -136,7 +136,7 @@
         <item quantity="many">У теці цієї нотатки є %1$d зображень.</item>
         <item quantity="other">У теці цієї нотатки є %1$d зображення.</item>
     </plurals>
-    <string name="banner_ask_folder_detail">Дозвольте PilcrowMD відкрити теку, щоб показати їх.</string>
+    <string name="banner_ask_folder_detail">Дозвольте Sporkdown відкрити теку, щоб показати їх.</string>
     <string name="banner_cannot_show_title">Зображення з цієї теки не можна показати.</string>
     <string name="banner_cannot_show_detail">Перемістіть нотатку та її зображення в підтеку.</string>
     <string name="banner_pick_folder_detail">Android не повідомив, що це за тека. Виберіть теку, у якій лежить %1$s, щоб показати їх.</string>
@@ -203,7 +203,7 @@
     <string name="settings_email_us_summary">Розкажіть, що створити</string>
     <string name="settings_report_issue">Повідомити про помилку на GitHub</string>
     <string name="settings_report_issue_summary">Відкриється у вашому браузері</string>
-    <string name="settings_rate">Оцінити PilcrowMD</string>
+    <string name="settings_rate">Оцінити Sporkdown</string>
     <string name="settings_theme_dark">Темна</string>
     <string name="settings_theme_amoled">AMOLED</string>
     <string name="settings_theme_light">Світла</string>
@@ -212,7 +212,7 @@
     <string name="settings_smaller_text">Менший текст</string>
     <string name="settings_larger_text">Більший текст</string>
     <string name="settings_percent">%1$d%%</string>
-    <string name="settings_about_title">Про PilcrowMD</string>
+    <string name="settings_about_title">Про Sporkdown</string>
     <string name="settings_about_version">v%1$s</string>
     <string name="settings_about_description">Нативний засіб читання та редагування Markdown для Android.</string>
     <string name="settings_built_with">Створено з</string>
@@ -343,6 +343,22 @@
     <string name="file_panel_tab_favorites">Обране</string>
     <string name="file_panel_tab_recent">Останні</string>
     <string name="file_panel_tab_folders">Мої теки</string>
+    <string name="file_panel_tab_explorer">Провідник</string>
+    <string name="file_panel_empty_explorer">Тут ще нічого немає</string>
+    <string name="file_panel_empty_explorer_hint">Виберіть теку вище, щоб переглянути її файли.</string>
+    <string name="file_panel_add_hint_explorer">Створіть нотатку</string>
+    <string name="explorer_create_note">Створити нотатку тут</string>
+    <string name="explorer_access_title">Переглянути всі файли</string>
+    <string name="explorer_access_body">Провідник переглядає спільне сховище за теками, зокрема Документи та Завантаження. Android потрібен доступ до всіх файлів, щоб показати ці теки.</string>
+    <string name="explorer_access_note">Останні, Обране та Мої теки працюють і без нього.</string>
+    <string name="explorer_access_button">Дозволити доступ до всіх файлів</string>
+    <string name="explorer_show_hidden">Показати приховані файли</string>
+    <string name="explorer_roots_storage">Сховище</string>
+    <string name="explorer_roots_quick">Швидкий доступ</string>
+    <string name="explorer_removable">Знімне сховище</string>
+    <string name="explorer_unreadable">Android зберігає цю теку приватною, тому її файли тут показати не можна.</string>
+    <string name="explorer_missing">Цю теку не знайдено.</string>
+    <string name="explorer_empty">Ця тека порожня.</string>
     <string name="file_panel_empty_favorites">Позначте файл зірочкою, щоб він був тут.</string>
     <string name="file_panel_empty_recent">Відкриті вами файли показано тут.</string>
     <string name="file_panel_empty_folders">Додайте теки, якими користуєтеся найчастіше. Вони будуть за один дотик.</string>
@@ -396,4 +412,8 @@
     <string name="file_panel_new_file_taken">Файл із такою назвою тут уже є.</string>
     <string name="file_panel_new_file_failed">Не вдалося створити файл. Спробуйте іншу назву.</string>
     <string name="file_panel_read_only">Ця тека лише для читання, тому створити тут нові файли не можна.</string>
+    <string name="link_open_confirm_title">Відкрити зовнішнє посилання?</string>
+    <string name="link_open_confirm_message">Відкрити посилання %1$s у %2$s?</string>
+    <string name="link_open_confirm_any_app">іншій програмі</string>
+    <string name="link_open_confirm_open">Відкрити</string>
 </resources>

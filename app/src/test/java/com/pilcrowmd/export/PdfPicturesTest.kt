@@ -174,6 +174,7 @@ class PdfPicturesTest {
             "![rooted](/storage/emulated/0/a.png)",
             "![file](file:///sdcard/a.png)",
             "![relative](images/none.png)",
+            "![content](content://com.example.provider/document/photo.png)",
             "![broken](data:image/png;base64,AAAA)",
             "![nothing](data:image/png;base64,)",
         ).joinToString("\n\n")
@@ -279,14 +280,35 @@ class PdfPicturesTest {
         return uri
     }
 
+    private fun filePicture(extraBytes: Int): java.io.File {
+        val encoded = png(300, 300).substringAfter("base64,")
+        val bytes = Base64.decode(encoded, Base64.DEFAULT) + ByteArray(extraBytes)
+        return java.io.File.createTempFile("s8a89", ".bin", context.cacheDir).apply {
+            writeBytes(bytes)
+            deleteOnExit()
+        }
+    }
+
+    private fun relativeSource(file: java.io.File, maxBytes: Long): PdfImageSource {
+        val note = Uri.parse("file:///storage/emulated/0/notes/note.md")
+        val resolver = RelativeImageResolver { _, _ -> ImageLookup.Found(Uri.fromFile(file)) }
+        return PdfImageSource(context, resolver, noteUri = { note }, maxBytes = maxBytes)
+    }
+
     @Test
-    fun `a content picture over the cap is refused in pass 1 though its header is small`() {
+    fun `a file picture over the cap is refused in pass 1 though its header is small`() {
         // The header of this picture fits in a few KB; the file does not fit the cap.
-        val over = contentPicture("big1.png", extraBytes = 600_000)
-        assertNull(PdfImageSource(context, maxBytes = 300_000).size(over.toString()))
+        val over = filePicture(extraBytes = 600_000)
+        assertNull(relativeSource(over, maxBytes = 300_000).size("images/big.png"))
         // The same file under a roomier cap prints, so it is the size and not the picture that refuses it.
-        val under = contentPicture("big2.png", extraBytes = 600_000)
-        assertNotNull(PdfImageSource(context, maxBytes = 2_000_000).size(under.toString()))
+        val under = filePicture(extraBytes = 600_000)
+        assertNotNull(relativeSource(under, maxBytes = 2_000_000).size("images/big.png"))
+    }
+
+    @Test
+    fun `an absolute content URI picture is never printed`() {
+        val uri = contentPicture("direct.png", extraBytes = 0)
+        assertNull(PdfImageSource(context).size(uri.toString()))
     }
 
     @Test

@@ -125,7 +125,7 @@ class FrontmatterBlockEntry(
             )
         } catch (e: Exception) {
             // Graceful-ignore: if rendering fails, show raw content (Safeguard 3).
-            Log.e("FrontmatterBlockEntry", "Metadata card render failed: ${e.message}", e)
+            Log.e("FrontmatterBlockEntry", "Metadata card render failed: ${e.javaClass.simpleName}")
             // The reading font is what failed to load, so fall back to the system face rather than
             // keep whatever this shared holder last showed — a code block's mono. M-108.
             holder.codeView.typeface = Typeface.DEFAULT

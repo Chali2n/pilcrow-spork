@@ -4,8 +4,11 @@
 package com.pilcrowmd.ui.components
 
 import android.net.Uri
+import com.pilcrowmd.repository.ExplorerEntry
+import com.pilcrowmd.repository.ExplorerRoot
 import com.pilcrowmd.storage.FavoriteSet
 import com.pilcrowmd.storage.fileKey
+import com.pilcrowmd.viewmodel.ExplorerUiState
 import com.pilcrowmd.viewmodel.FolderMessage
 import com.pilcrowmd.viewmodel.FolderRowUi
 import com.pilcrowmd.viewmodel.NewNoteState
@@ -48,6 +51,12 @@ data class FilePanelState(
     val swipeHintPending: Boolean = false,
     /** "Now" for the rows' relative times; fixed in tests and goldens. */
     val nowMillis: Long = System.currentTimeMillis(),
+    /** Stage 1c: the Explorer tab's listing and access state. */
+    val explorer: ExplorerUiState = ExplorerUiState(),
+    /** Stage 1c: the Explorer's "Create note here" dialog is up. */
+    val explorerNewFileOpen: Boolean = false,
+    /** Stage 1c: the open document, highlighted in the Explorer listing when it is a path file. */
+    val openDocumentUri: Uri? = null,
 )
 
 /** What the file panel's rows, menus and sheets ask the caller to do (S8-A142). */
@@ -82,6 +91,19 @@ data class FilePanelActions(
     val onNewFileDismiss: () -> Unit = {},
     /** S8-A152: the swipe hint has shown; never again. */
     val onSwipeHintShown: () -> Unit = {},
+    /** Stage 1c: the Explorer tab. */
+    val onExplorerRequestAccess: () -> Unit = {},
+    val onExplorerToggleHidden: (Boolean) -> Unit = {},
+    val onExplorerOpenRoot: (ExplorerRoot) -> Unit = {},
+    val onExplorerOpenQuick: (String) -> Unit = {},
+    val onExplorerOpenFolder: (ExplorerEntry) -> Unit = {},
+    val onExplorerUp: () -> Unit = {},
+    val onExplorerBreadcrumb: (Int) -> Unit = {},
+    val onExplorerOpenFile: (Uri) -> Unit = {},
+    val onExplorerCreateNote: () -> Unit = {},
+    val onCreateExplorerNote: (String) -> Unit = {},
+    val onExplorerNewNoteEdited: () -> Unit = {},
+    val onExplorerNewFileDismiss: () -> Unit = {},
 )
 
 /**

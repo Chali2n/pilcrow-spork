@@ -145,30 +145,29 @@ class LocalFileRepositoryAtomicSaveTest {
     }
 
     /**
-     * The DEBUG-only one-shot fault flag (armed on a device by `DebugFailSaveReceiver`) must drive
-     * the save into the *real* open-failure path: it aborts BEFORE the "wt" open, so the target is
-     * byte-for-byte intact and no stale WAL entry lingers — and it is one-shot, so the next save
-     * succeeds. This is the deterministic trigger for verifying the "Save failed" UX on a device.
+     * A failed "wt" open aborts before the target is touched: the file stays byte-for-byte intact
+     * and no stale WAL entry lingers. Once the provider recovers, the next save proceeds normally.
      */
     @Test
-    fun debugArmedFaultFailsNextSaveOnlyAndLeavesTargetIntact() = runBlocking {
+    fun aFailedOpenLeavesTargetIntactAndNoStaleSlotThenTheNextSaveSucceeds() = runBlocking {
         val target = tempFolder.newFile("doc.md").apply { writeText("ORIGINAL") }
-        // The "wt" open would SUCCEED — proving the armed fault aborts before it is ever called.
-        every { resolver.openFileDescriptor(uri, "wt") } answers { writablePfd(target) }
+        var opens = 0
+        every { resolver.openFileDescriptor(uri, "wt") } answers {
+            opens++
+            if (opens == 1) throw IOException("provider unavailable") else writablePfd(target)
+        }
         val repo = LocalFileRepository(resolver, walBaseDir)
 
-        repo.debugFailNextSaveArmed = true
         val failed = repo.saveFile(uri, "NEW_CONTENT")
 
-        assertTrue("Armed fault must fail the save", failed.isFailure)
+        assertTrue("Open failure must fail the save", failed.isFailure)
         assertEquals("Target must stay byte-for-byte intact (never opened wt)", "ORIGINAL", target.readText())
         assertTrue("No stale WAL entry after the aborted save", pendingFiles(".content").isEmpty())
         assertTrue(pendingFiles(".committing").isEmpty())
-        verify(exactly = 0) { resolver.openFileDescriptor(uri, "wt") } // aborted before the open
+        verify(exactly = 1) { resolver.openFileDescriptor(uri, "wt") }
 
-        // One-shot: the very next save proceeds normally.
         val ok = repo.saveFile(uri, "NEW_CONTENT")
-        assertTrue("Fault is one-shot — the next save succeeds", ok.isSuccess)
+        assertTrue("Provider is back — the next save succeeds", ok.isSuccess)
         assertEquals("NEW_CONTENT", target.readText())
     }
 
@@ -217,7 +216,7 @@ class LocalFileRepositoryAtomicSaveTest {
         every { resolver.openFileDescriptor(uri, "r") } answers { readablePfd(target) }
 
         // Crash mid-commit: target truncated, full content durable in the WAL with a marker.
-        LocalFileRepository(resolver, walBaseDir).debugStageWithoutCommit(uri, "FULL CRASHED CONTENT")
+        stageCrashedSave(walBaseDir, uri, "FULL CRASHED CONTENT", target)
         assertEquals("Precondition: target is truncated on disk", "", target.readText())
 
         // Next launch reads the file BEFORE recovery runs.
@@ -243,7 +242,7 @@ class LocalFileRepositoryAtomicSaveTest {
         every { resolver.openFileDescriptor(uri, "r") } answers { readablePfd(target) }
 
         // Crash mid-commit leaves the recoverable truncated state.
-        LocalFileRepository(resolver, walBaseDir).debugStageWithoutCommit(uri, "RECOVERABLE FULL")
+        stageCrashedSave(walBaseDir, uri, "RECOVERABLE FULL", target)
         assertEquals("", target.readText())
 
         // Next launch: one shared repository instance (real shared journalMutex).
@@ -265,21 +264,18 @@ class LocalFileRepositoryAtomicSaveTest {
     }
 
     /**
-     * The debug-only crash-injection hook (used to demonstrate recovery end-to-end on device) must
-     * leave exactly the mid-write-death state: target truncated, full content durable in the WAL
-     * with a commit marker — and a fresh launch must recover it. (BuildConfig.DEBUG is true under
-     * the debug unit-test variant.)
+     * The mid-write-death state itself: target truncated, full content durable in the WAL with a
+     * commit marker, and a fresh launch recovers it.
      */
     @Test
-    fun debugStageWithoutCommitLeavesRecoverableTruncatedState() = runBlocking {
+    fun stagedTruncatedStateIsRecoveredOnNextLaunch() = runBlocking {
         val target = tempFolder.newFile("doc.md").apply { writeText("ORIGINAL") }
         every { resolver.openFileDescriptor(uri, "wt") } answers { writablePfd(target) }
 
-        val staged = LocalFileRepository(resolver, walBaseDir).debugStageWithoutCommit(uri, "STAGED NEW")
-        assertTrue("Debug hook should stage successfully in a debug build", staged.isSuccess)
+        stageCrashedSave(walBaseDir, uri, "STAGED NEW", target)
 
         // Mid-write-death state: target truncated, but full content durable in the WAL with marker.
-        assertEquals("Target must be left truncated by the hook", "", target.readText())
+        assertEquals("Target must be left truncated", "", target.readText())
         assertEquals("STAGED NEW", pendingFiles(".content").single().readText())
         assertTrue(pendingFiles(".committing").isNotEmpty())
 

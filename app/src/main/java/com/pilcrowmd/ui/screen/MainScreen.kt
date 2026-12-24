@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -95,6 +96,7 @@ import com.pilcrowmd.domain.model.effectiveTheme
 import com.pilcrowmd.domain.model.versionLabel
 import com.pilcrowmd.rendering.MarkwonRenderer
 import com.pilcrowmd.rendering.mermaid.MermaidDiagramRenderer
+import com.pilcrowmd.repository.AllFilesAccess
 import com.pilcrowmd.repository.StrandedSlot
 import com.pilcrowmd.storage.FavoriteSet
 import com.pilcrowmd.ui.components.AccessibleCodeEditor
@@ -126,6 +128,8 @@ import com.pilcrowmd.ui.theme.LightColorScheme
 import com.pilcrowmd.ui.theme.mdColors
 import com.pilcrowmd.viewmodel.ExportState
 import com.pilcrowmd.viewmodel.FileLoadState
+import com.pilcrowmd.viewmodel.ExplorerUiState
+import com.pilcrowmd.viewmodel.ExplorerViewModel
 import com.pilcrowmd.viewmodel.FilePanelViewModel
 import com.pilcrowmd.viewmodel.ImageFolderViewModel
 import com.pilcrowmd.viewmodel.ListingUi
@@ -183,6 +187,9 @@ fun MainScreen(
     // S8-A142: the panel's own state (Favorites). Null: nothing is starred and Add to Favorites does
     // nothing (tests).
     filePanelViewModel: FilePanelViewModel? = null,
+    // Stage 1c: the Explorer tab's listing and All-files access state. Null: the tab shows the
+    // access explanation only (tests).
+    explorerViewModel: ExplorerViewModel? = null,
 ) {
     // Collect state from ViewModel (collectAsStateWithLifecycle returns State<T>)
     val currentDocument = viewModel.currentDocument.collectAsStateWithLifecycle()
@@ -342,6 +349,28 @@ fun MainScreen(
     var newFileFor by rememberSaveable(stateSaver = PanelFolderPlaceSaver) { mutableStateOf<PanelFolderPlace?>(null) }
     // S8-A142: the starred files, for the panel's menus and (T6) the reader star.
     val favoriteUris = filePanelViewModel?.favoriteUris?.collectAsStateWithLifecycle()
+    // Stage 1c: Explorer state, the Create note here dialog, and which surface the single left-edge
+    // drawer holds (false: the table of contents, true: the Explorer panel).
+    val explorerState = explorerViewModel?.state?.collectAsStateWithLifecycle()
+    var explorerNewFileOpen by rememberSaveable { mutableStateOf(false) }
+    var explorerDrawerOpen by rememberSaveable { mutableStateOf(false) }
+    // Stage 1b/1c: All-files access grant: the system settings page on Android 11+, the legacy
+    // storage permission below it. The result re-checks access and lists again.
+    val allFilesSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) { explorerViewModel?.refreshAccess() }
+    val allFilesLegacyLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions(),
+    ) { explorerViewModel?.refreshAccess() }
+    val requestAllFilesAccess: () -> Unit = {
+        val intent = AllFilesAccess.settingsIntent(context)
+        if (intent != null) {
+            runCatching { allFilesSettingsLauncher.launch(intent) }
+            explorerViewModel?.refreshAccess()
+        } else {
+            allFilesLegacyLauncher.launch(AllFilesAccess.legacyPermissions)
+        }
+    }
 
     // Licenses screen visibility (mirror of showSettings for independent modal).
     var showLicenses by rememberSaveable { mutableStateOf(false) }
@@ -357,6 +386,10 @@ fun MainScreen(
     val documentWasOpen = remember { mutableStateOf(documentOpen) }
     androidx.compose.runtime.LaunchedEffect(documentOpen) {
         panelShown = panelShownAfter(documentWasOpen.value, documentOpen, panelShown)
+        if (documentWasOpen.value && !documentOpen && explorerDrawerOpen) {
+            explorerDrawerOpen = false
+            scope.launch { drawerState.close() }
+        }
         documentWasOpen.value = documentOpen
     }
     // S8-A144 T10: the file panel stands beside the document (tablet landscape, or portrait with the button
@@ -373,6 +406,31 @@ fun MainScreen(
     val panelBesideNow = rememberUpdatedState(panelBeside)
     androidx.compose.runtime.LaunchedEffect(panelBeside, showFiles) {
         if (panelBeside && showFiles) showFiles = false
+    }
+    // Stage 1c: a phone in landscape wide enough for the Explorer panel pins it beside the document;
+    // if the drawer was open when the window turned that way, the drawer gives way to the pinned panel.
+    val isPhoneWindow = configuration.smallestScreenWidthDp < TABLET_SMALLEST_WIDTH_DP
+    val phoneCanPinExplorer = filePanelEnabled && isPhoneWindow && documentOpen &&
+        configuration.screenWidthDp > configuration.screenHeightDp &&
+        fitsExplorerPanel(configuration.screenWidthDp)
+    androidx.compose.runtime.LaunchedEffect(phoneCanPinExplorer) {
+        if (phoneCanPinExplorer && explorerDrawerOpen) {
+            explorerDrawerOpen = false
+            scope.launch { drawerState.close() }
+            panelShown = true
+        }
+    }
+    // Stage 1c: the Explorer tab refreshes whenever it is shown (tab switch, drawer open, app resume).
+    val explorerTabSelected = filePanelEnabled && filePanelTabName == FilePanelTab.EXPLORER.name
+    androidx.compose.runtime.LaunchedEffect(explorerTabSelected, explorerDrawerOpen, panelBeside, documentOpen) {
+        if (explorerTabSelected && (explorerDrawerOpen || panelBeside || !documentOpen)) {
+            explorerViewModel?.refreshAccess()
+        }
+    }
+    // Stage 1c: the single drawer belongs to the Explorer while explorerDrawerOpen is true; closing it
+    // by scrim, swipe, or Back clears the flag so the next open shows the table of contents again.
+    androidx.compose.runtime.LaunchedEffect(drawerState.isOpen) {
+        if (!drawerState.isOpen) explorerDrawerOpen = false
     }
     // S8-A38: a note opened from My folders closes back to it.
     val filesReturn = FilesReturnEffect(currentDocument.value?.uri) { if (!panelBesideNow.value) showFiles = true }
@@ -422,7 +480,7 @@ fun MainScreen(
             } catch (
                 e: Exception,
             ) {
-                Log.w("MainScreen", "editor release failed: ${e.message}")
+                Log.w("MainScreen", "editor release failed: ${e.javaClass.simpleName}")
             }
         }
     }
@@ -468,6 +526,7 @@ fun MainScreen(
     // otherwise leave the previous file's drawer on screen). A new document shouldn't show the
     // old document's table of contents.
     androidx.compose.runtime.LaunchedEffect(currentDocument.value?.uri) {
+        explorerDrawerOpen = false
         drawerState.close()
     }
 
@@ -505,13 +564,23 @@ fun MainScreen(
     // the root it runs the double-back exit guard, or exits itself when Confirm before exit is off.
     // (AlertDialogs consume Back themselves, so the unsaved-close / stranded-slot prompts are
     // dismissed by the framework before this runs.)
+    // Stage 1c: Back goes up a folder first while the Explorer surface (drawer, pinned panel, or the
+    // full-screen panel with no document) is on its tab inside a folder. A search bar open over it
+    // keeps its own Back first: explorerUpAvailable is off while search shows.
+    val explorerUpAvailable = filePanelEnabled &&
+        filePanelTabName == FilePanelTab.EXPLORER.name &&
+        !fullScreenModal && !showFiles && !searchVisible.value &&
+        (explorerDrawerOpen || panelBeside || currentDocument.value == null) &&
+        explorerState?.value?.place != null
     BackHandler {
         val intent = resolveBackIntent(
             BackNavState(
                 showFiles = showFiles,
                 // S8-A144 T10: a search bar hidden under Settings or Licenses is not what Back closes.
                 searchVisible = searchVisible.value && !fullScreenModal,
-                drawerOpen = drawerState.isOpen,
+                drawerOpen = drawerState.isOpen && !explorerDrawerOpen,
+                explorerUpAvailable = explorerUpAvailable,
+                explorerDrawerOpen = explorerDrawerOpen,
                 showLicenses = showLicenses,
                 showSettings = showSettings,
                 hasDocument = currentDocument.value != null,
@@ -537,6 +606,11 @@ fun MainScreen(
         // Only the prompt this press raises may finish afterwards; any other Back drops a stale one.
         returnAfterClose = returnAfterCloseFor(intent, isHandedOver(), returnAfterClose)
         when (intent) {
+            BackIntent.ExplorerUp -> explorerViewModel?.up()
+            BackIntent.CloseExplorerDrawer -> {
+                explorerDrawerOpen = false
+                scope.launch { drawerState.close() }
+            }
             BackIntent.CloseFiles -> showFiles = false
             BackIntent.CloseSearch -> viewModel.setSearchVisible(false)
             BackIntent.CloseDrawer -> scope.launch { drawerState.close() }
@@ -724,7 +798,10 @@ fun MainScreen(
         }
     }
     // Back from Android's settings, or from the picker: a grant may have come or gone.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { imageFolderViewModel?.refresh() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        imageFolderViewModel?.refresh()
+        explorerViewModel?.refreshAccess()
+    }
     // The system ends a backgrounded app without warning, so unsaved text is kept before it goes.
     // S8-A46: and the check for a change on another device ends; nothing runs in the background.
     // S8-A52: and so do the re-reads of a note just saved.
@@ -902,6 +979,249 @@ fun MainScreen(
     // status bar and above the nav bar (API 35 enforces edge-to-edge — without this the
     // toolbar renders under the system clock/battery and its controls are unreachable).
     // The horizontal display-cutout padding keeps text out of the camera hole in landscape (NEW-37b).
+    // S8-A139: the file panel (no file open), flag on. S8-A144 T10: one lambda, composed once: in the
+    // content area as always, or at the left of two panes.
+    val filePanelPane: @Composable (Modifier) -> Unit = { panelModifier ->
+        val fileChecks = filePanelViewModel?.fileChecks?.collectAsStateWithLifecycle()
+        val favoriteRows = filePanelViewModel?.favoriteRows?.collectAsStateWithLifecycle()
+        val providerLabels = filePanelViewModel?.providerLabels?.collectAsStateWithLifecycle()
+        val swipeHintShown = filePanelViewModel?.swipeHintShown?.collectAsStateWithLifecycle()
+        // S8-A142 T5: ask whether each row's file is still there, on every resume and
+        // whenever a list changes. Rows that lost their grant are not asked.
+        LifecycleResumeEffect(recentFiles.value, favoriteUris?.value) {
+            filePanelViewModel?.checkFiles(recentFiles.value.filter { it.available }.map { it.uri })
+            onPauseOrDispose {}
+        }
+        // S8-A143 T7: My folders. The folders' note counts are worked out while the tab
+        // shows, on every resume and when a folder is added or removed.
+        val folders = notesFoldersViewModel?.uiState?.collectAsStateWithLifecycle()
+        val folderCounts = notesFoldersViewModel?.noteCounts?.collectAsStateWithLifecycle()
+        val folderPicker = notesFoldersViewModel?.let { rememberNotesFolderPicker(it) }
+        // A folder found again under the same URI changes only its availability.
+        val folderGrants = folders?.value?.folders?.map { it.treeUri to it.available }
+        // T8: only while the list itself shows, not inside a folder.
+        val showingFolderList =
+            filePanelTabName == FilePanelTab.MY_FOLDERS.name && panelFolder == null
+        LifecycleResumeEffect(showingFolderList, folderGrants) {
+            if (showingFolderList) notesFoldersViewModel?.countNotes()
+            onPauseOrDispose { notesFoldersViewModel?.stopCountingNotes() }
+        }
+        // T8: inside a folder, its listing is asked for on every resume and kept up
+        // to date while shown, as on the Files screen (L6).
+        val insideFolder = panelFolder?.treeUri?.takeIf {
+            filePanelTabName == FilePanelTab.MY_FOLDERS.name
+        }
+        LifecycleResumeEffect(insideFolder) {
+            if (insideFolder != null) {
+                notesFoldersViewModel?.refresh()
+                notesFoldersViewModel?.startWatching()
+            }
+            onPauseOrDispose { notesFoldersViewModel?.stopWatching() }
+        }
+        val folderListing = folders?.value
+        val tickedFolder = folderListing?.folders?.firstOrNull { it.selected }?.treeUri
+        // The panel shows the ticked folder's listing: keep the tick on the open folder.
+        androidx.compose.runtime.LaunchedEffect(insideFolder, tickedFolder) {
+            panelFolderToTick(insideFolder, tickedFolder)?.let { notesFoldersViewModel?.select(it) }
+        }
+        // The level shown is watched too (L6); the folder itself always is.
+        val panelLevel = panelFolder?.path?.lastOrNull()?.takeIf { insideFolder != null }
+        androidx.compose.runtime.LaunchedEffect(panelLevel) {
+            notesFoldersViewModel?.watchPanelLevel(panelLevel)
+        }
+        androidx.compose.runtime.LaunchedEffect(folderListing?.folders, folderListing?.listing) {
+            val known = folderListing != null &&
+                (folderListing.folders.isNotEmpty() || folderListing.listing == ListingUi.NoFolders)
+            val listed = folderListing?.folders.orEmpty().map { it.treeUri }
+            if (panelFolderGone(panelFolder, listed, known)) panelFolder = null
+        }
+        val openFolder = notesFoldersViewModel?.let { vm ->
+            panelFolder?.let { place ->
+                remember(place, folderListing) {
+                    panelFolderUi(
+                        place,
+                        tickedFolder,
+                        folderListing?.listing ?: ListingUi.Loading,
+                    ) { id -> vm.noteUriIn(place.treeUri, id) }
+                }
+            }
+        }
+        val documentLoading = fileLoadState.value is FileLoadState.Loading
+        androidx.compose.runtime.LaunchedEffect(panelFolder, documentLoading) {
+            newFileFor = newFileKept(newFileFor, panelFolder, documentLoading)
+        }
+        // T9: a note just made opens in the editor; the dialog goes with it.
+        val newNote = notesFoldersViewModel?.newNote?.collectAsStateWithLifecycle()
+        androidx.compose.runtime.LaunchedEffect(newNote?.value) {
+            val made = newNote?.value as? NewNoteState.Created ?: return@LaunchedEffect
+            newFileFor = null
+            viewModel.openNewNote(made.uri)
+            notesFoldersViewModel?.newNoteHandled()
+        }
+        // Stage 1c: a note made in the Explorer opens in the editor and its dialog closes.
+        val explorerNewNote = explorerState?.value?.newNote
+        androidx.compose.runtime.LaunchedEffect(explorerNewNote) {
+            val made = explorerNewNote as? NewNoteState.Created ?: return@LaunchedEffect
+            explorerNewFileOpen = false
+            viewModel.openNewNote(made.uri)
+            explorerViewModel?.newNoteHandled()
+        }
+        androidx.compose.runtime.LaunchedEffect(openFolder) {
+            val place = panelFolder
+            if (place != null &&
+                openFolder != null
+            ) {
+                panelFolder = panelFolderShownPlace(place, openFolder)
+            }
+        }
+        FilePanel(
+            selected = FilePanelTab.fromName(filePanelTabName),
+            onSelect = {
+                // T8: My folders tapped again while it shows a folder: back to the list.
+                if (it.name == filePanelTabName && it == FilePanelTab.MY_FOLDERS) panelFolder = null
+                // Stage 1c: leaving the Explorer drops its Create note here dialog.
+                if (it != FilePanelTab.EXPLORER) explorerNewFileOpen = false
+                filePanelTabName = it.name
+            },
+            modifier = panelModifier,
+            state = FilePanelState(
+                recentRows = remember(recentFiles.value, fileChecks?.value, providerLabels?.value) {
+                    panelRecentRows(recentFiles.value, fileChecks?.value.orEmpty(), providerLabels?.value.orEmpty())
+                },
+                swipeHintPending = swipeHintShown?.value == false,
+                favoriteUris = favoriteUris?.value ?: FavoriteSet.EMPTY,
+                favoriteRows = favoriteRows?.value.orEmpty(),
+                isLoading = fileLoadState.value is FileLoadState.Loading,
+                loadErrorMessage = stringResource(R.string.main_load_failed)
+                    .takeIf { loadFailedWithNoDocument.value },
+                notReopenedMessage = stringResource(R.string.welcome_last_file_not_reopened)
+                    .takeIf { lastFileNotReopened.value },
+                showRatingCard = ratingCardVisible.value,
+                showUpdateNote = updateNoteVisible.value,
+                folderRows = folders?.value?.folders.orEmpty(),
+                folderCounts = folderCounts?.value.orEmpty(),
+                folderMessage = folders?.value?.message,
+                openFolder = openFolder,
+                openFolderWritable = folderListing?.folders
+                    ?.firstOrNull { it.treeUri == panelFolder?.treeUri }?.writable == true,
+                newFileOpen = newFileFor != null,
+                newNote = newNote?.value ?: NewNoteState.Idle,
+                openFolderName = folderListing?.folders?.firstOrNull {
+                    it.treeUri ==
+                        panelFolder?.treeUri
+                }?.name,
+                explorer = explorerState?.value ?: ExplorerUiState(),
+                explorerNewFileOpen = explorerNewFileOpen,
+                openDocumentUri = currentDocument.value?.uri,
+            ),
+            // The same launchers and calls as Welcome's buttons below.
+            actions = FilePanelActions(
+                onOpenSettings = {
+                    // Stage 1c: from the drawer, Settings opens full screen; close the drawer first.
+                    if (explorerDrawerOpen) {
+                        explorerDrawerOpen = false
+                        scope.launch { drawerState.close() }
+                    }
+                    showSettings = true
+                },
+                onOpenRecent = { uri -> viewModel.loadFile(uri) },
+                onRemoveRecent = { uri -> viewModel.removeRecent(uri) },
+                onAddFavorite = { uri, name -> filePanelViewModel?.addFavorite(uri, name) },
+                onRemoveFavorite = { uri -> filePanelViewModel?.removeFavorite(uri) },
+                onSwipeHintShown = { filePanelViewModel?.markSwipeHintShown() },
+                onNewFile = {
+                    // S8-A144 T10: beside an open document, a New file over unsaved edits raises the close
+                    // prompt and nothing more; once the document is closed the user taps New file again.
+                    when (newFileAction(writeInFlight.value, currentDocument.value?.dirty == true)) {
+                        NewFileAction.IGNORE -> Unit // a save is in flight, as for the X
+                        NewFileAction.ASK_TO_CLOSE -> {
+                            returnAfterClose = false
+                            showCloseConfirm = true
+                        }
+                        NewFileAction.CREATE -> viewModel.newDocument()
+                    }
+                },
+                onOpenFile = {
+                    filePickerLauncher.launch(
+                        arrayOf("text/markdown", "text/plain", "text/*"),
+                    )
+                },
+                onOpenAnyFile = { openAnyFileLauncher.launch(Unit) },
+                onRatingNotNow = { prompts.dismissRatingCard() },
+                onRatingRate = {
+                    openStoreListing(context)
+                    prompts.dismissRatingCard()
+                },
+                onDismissUpdateNote = { prompts.dismissUpdateNote() },
+                // T8: a folder opens here, in the tab: ticked, so its listing and marks
+                // are the Files screen's own.
+                onOpenFolder = { uri ->
+                    notesFoldersViewModel?.select(uri)
+                    panelFolder = PanelFolderPlace(uri)
+                },
+                onAddFolder = { folderPicker?.add() },
+                onRemoveFolder = { uri -> notesFoldersViewModel?.remove(uri) },
+                onFindFolderAgain = { uri -> folderPicker?.findAgain(uri) },
+                onFolderMessageShown = { notesFoldersViewModel?.messageShown() },
+                onOpenSubfolder = { id ->
+                    panelFolder = panelFolder?.let { it.copy(path = it.path + id) }
+                },
+                onFolderUp = { panelFolder = panelFolder?.let(::panelFolderUp) },
+                // Closing the note shows the panel again where it was: the place is kept.
+                onOpenNote = { uri -> viewModel.loadFile(uri) },
+                onFindOpenFolderAgain = {
+                    panelFolder?.let { folderPicker?.findAgain(it.treeUri) }
+                },
+                onNewFileHere = {
+                    notesFoldersViewModel?.newNoteHandled()
+                    newFileFor = panelFolder
+                },
+                onCreateNote = { typed ->
+                    val place = panelFolder
+                    val level = openFolder as? PanelFolderUi.Shown
+                    if (place != null && level != null) {
+                        notesFoldersViewModel?.createNote(place.treeUri, level.folderId, typed)
+                    }
+                },
+                onNewNoteEdited = { notesFoldersViewModel?.newNoteHandled() },
+                onNewFileDismiss = {
+                    newFileFor = null
+                    notesFoldersViewModel?.newNoteHandled()
+                },
+                onRemoveOpenFolder = {
+                    panelFolder?.let { notesFoldersViewModel?.remove(it.treeUri) }
+                    panelFolder = null
+                },
+                // Stage 1c: the Explorer tab. Opening a note from the drawer closes the drawer;
+                // from the pinned panel it swaps the document beside it.
+                onExplorerRequestAccess = requestAllFilesAccess,
+                onExplorerToggleHidden = { show -> explorerViewModel?.setShowHidden(show) },
+                onExplorerOpenRoot = { root -> explorerViewModel?.openRoot(root) },
+                onExplorerOpenQuick = { name -> explorerViewModel?.openQuick(name) },
+                onExplorerOpenFolder = { entry -> explorerViewModel?.openFolder(entry) },
+                onExplorerUp = { explorerViewModel?.up() },
+                onExplorerBreadcrumb = { index -> explorerViewModel?.jumpTo(index) },
+                onExplorerOpenFile = { uri ->
+                    if (explorerDrawerOpen) {
+                        explorerDrawerOpen = false
+                        scope.launch { drawerState.close() }
+                    }
+                    viewModel.loadFile(uri)
+                },
+                onExplorerCreateNote = {
+                    explorerViewModel?.newNoteHandled()
+                    explorerNewFileOpen = true
+                },
+                onCreateExplorerNote = { typed -> explorerViewModel?.createNote(typed) },
+                onExplorerNewNoteEdited = { explorerViewModel?.newNoteHandled() },
+                onExplorerNewFileDismiss = {
+                    explorerNewFileOpen = false
+                    explorerViewModel?.newNoteHandled()
+                },
+            ),
+        )
+    }
+
     ThemedNavigationDrawer(
         colorScheme = activeColorScheme,
         drawerState = drawerState,
@@ -916,15 +1236,23 @@ fun MainScreen(
         // it OPEN (then a reactive close produced a visible flash). A stable width never re-anchors;
         // an empty heading list simply renders the title with no rows.
         drawerContent = {
-            HeadingsDrawer(
-                headings = headings.value,
-                onHeadingSelected = { heading ->
-                    viewModel.jumpToHeading(heading)
-                    scope.launch { drawerState.close() }
-                },
-                rowsFocusable = { drawerState.targetValue == DrawerValue.Open },
-                documentKey = currentDocument.value?.id,
-            )
+            // Stage 1c: one left-edge drawer, two contents. The Explorer panel slides in at 300 dp
+            // over the document; the table of contents is exactly as upstream.
+            if (explorerDrawerOpen) {
+                Box(Modifier.width(EXPLORER_DRAWER_WIDTH).fillMaxHeight()) {
+                    filePanelPane(Modifier.fillMaxSize())
+                }
+            } else {
+                HeadingsDrawer(
+                    headings = headings.value,
+                    onHeadingSelected = { heading ->
+                        viewModel.jumpToHeading(heading)
+                        scope.launch { drawerState.close() }
+                    },
+                    rowsFocusable = { drawerState.targetValue == DrawerValue.Open },
+                    documentKey = currentDocument.value?.id,
+                )
+            }
         },
         modifier = modifier.fillMaxSize(),
     ) {
@@ -983,7 +1311,10 @@ fun MainScreen(
                     searchFocusRequest++
                     viewModel.setSearchVisible(true)
                 },
-                onTOC = { scope.launch { drawerState.open() } },
+                onTOC = {
+                    explorerDrawerOpen = false
+                    scope.launch { drawerState.open() }
+                },
                 onExportPdf = {
                     // Launch SAF CREATE_DOCUMENT dialog for PDF export. Default name = the
                     // open doc's SAF display name with its extension swapped for .pdf (a
@@ -1014,205 +1345,31 @@ fun MainScreen(
                         doc.uri?.let { filePanelViewModel?.toggleFavorite(it, doc.displayName) }
                     }
                 },
-                panelShown = panelShown,
-                onTogglePanel = if (panelToggle) ({ panelShown = !panelShown }) else null,
-            )
-        }
-
-        // S8-A139: the file panel (no file open), flag on. S8-A144 T10: one lambda, composed once: in the
-        // content area as always, or at the left of two panes.
-        val filePanelPane: @Composable (Modifier) -> Unit = { panelModifier ->
-            val fileChecks = filePanelViewModel?.fileChecks?.collectAsStateWithLifecycle()
-            val favoriteRows = filePanelViewModel?.favoriteRows?.collectAsStateWithLifecycle()
-            val providerLabels = filePanelViewModel?.providerLabels?.collectAsStateWithLifecycle()
-            val swipeHintShown = filePanelViewModel?.swipeHintShown?.collectAsStateWithLifecycle()
-            // S8-A142 T5: ask whether each row's file is still there, on every resume and
-            // whenever a list changes. Rows that lost their grant are not asked.
-            LifecycleResumeEffect(recentFiles.value, favoriteUris?.value) {
-                filePanelViewModel?.checkFiles(recentFiles.value.filter { it.available }.map { it.uri })
-                onPauseOrDispose {}
-            }
-            // S8-A143 T7: My folders. The folders' note counts are worked out while the tab
-            // shows, on every resume and when a folder is added or removed.
-            val folders = notesFoldersViewModel?.uiState?.collectAsStateWithLifecycle()
-            val folderCounts = notesFoldersViewModel?.noteCounts?.collectAsStateWithLifecycle()
-            val folderPicker = notesFoldersViewModel?.let { rememberNotesFolderPicker(it) }
-            // A folder found again under the same URI changes only its availability.
-            val folderGrants = folders?.value?.folders?.map { it.treeUri to it.available }
-            // T8: only while the list itself shows, not inside a folder.
-            val showingFolderList =
-                filePanelTabName == FilePanelTab.MY_FOLDERS.name && panelFolder == null
-            LifecycleResumeEffect(showingFolderList, folderGrants) {
-                if (showingFolderList) notesFoldersViewModel?.countNotes()
-                onPauseOrDispose { notesFoldersViewModel?.stopCountingNotes() }
-            }
-            // T8: inside a folder, its listing is asked for on every resume and kept up
-            // to date while shown, as on the Files screen (L6).
-            val insideFolder = panelFolder?.treeUri?.takeIf {
-                filePanelTabName == FilePanelTab.MY_FOLDERS.name
-            }
-            LifecycleResumeEffect(insideFolder) {
-                if (insideFolder != null) {
-                    notesFoldersViewModel?.refresh()
-                    notesFoldersViewModel?.startWatching()
-                }
-                onPauseOrDispose { notesFoldersViewModel?.stopWatching() }
-            }
-            val folderListing = folders?.value
-            val tickedFolder = folderListing?.folders?.firstOrNull { it.selected }?.treeUri
-            // The panel shows the ticked folder's listing: keep the tick on the open folder.
-            androidx.compose.runtime.LaunchedEffect(insideFolder, tickedFolder) {
-                panelFolderToTick(insideFolder, tickedFolder)?.let { notesFoldersViewModel?.select(it) }
-            }
-            // The level shown is watched too (L6); the folder itself always is.
-            val panelLevel = panelFolder?.path?.lastOrNull()?.takeIf { insideFolder != null }
-            androidx.compose.runtime.LaunchedEffect(panelLevel) {
-                notesFoldersViewModel?.watchPanelLevel(panelLevel)
-            }
-            androidx.compose.runtime.LaunchedEffect(folderListing?.folders, folderListing?.listing) {
-                val known = folderListing != null &&
-                    (folderListing.folders.isNotEmpty() || folderListing.listing == ListingUi.NoFolders)
-                val listed = folderListing?.folders.orEmpty().map { it.treeUri }
-                if (panelFolderGone(panelFolder, listed, known)) panelFolder = null
-            }
-            val openFolder = notesFoldersViewModel?.let { vm ->
-                panelFolder?.let { place ->
-                    remember(place, folderListing) {
-                        panelFolderUi(
-                            place,
-                            tickedFolder,
-                            folderListing?.listing ?: ListingUi.Loading,
-                        ) { id -> vm.noteUriIn(place.treeUri, id) }
-                    }
-                }
-            }
-            val documentLoading = fileLoadState.value is FileLoadState.Loading
-            androidx.compose.runtime.LaunchedEffect(panelFolder, documentLoading) {
-                newFileFor = newFileKept(newFileFor, panelFolder, documentLoading)
-            }
-            // T9: a note just made opens in the editor; the dialog goes with it.
-            val newNote = notesFoldersViewModel?.newNote?.collectAsStateWithLifecycle()
-            androidx.compose.runtime.LaunchedEffect(newNote?.value) {
-                val made = newNote?.value as? NewNoteState.Created ?: return@LaunchedEffect
-                newFileFor = null
-                viewModel.openNewNote(made.uri)
-                notesFoldersViewModel?.newNoteHandled()
-            }
-            androidx.compose.runtime.LaunchedEffect(openFolder) {
-                val place = panelFolder
-                if (place != null &&
-                    openFolder != null
-                ) {
-                    panelFolder = panelFolderShownPlace(place, openFolder)
-                }
-            }
-            FilePanel(
-                selected = FilePanelTab.fromName(filePanelTabName),
-                onSelect = {
-                    // T8: My folders tapped again while it shows a folder: back to the list.
-                    if (it.name == filePanelTabName && it == FilePanelTab.MY_FOLDERS) panelFolder = null
-                    filePanelTabName = it.name
-                },
-                modifier = panelModifier,
-                state = FilePanelState(
-                    recentRows = remember(recentFiles.value, fileChecks?.value, providerLabels?.value) {
-                        panelRecentRows(recentFiles.value, fileChecks?.value.orEmpty(), providerLabels?.value.orEmpty())
-                    },
-                    swipeHintPending = swipeHintShown?.value == false,
-                    favoriteUris = favoriteUris?.value ?: FavoriteSet.EMPTY,
-                    favoriteRows = favoriteRows?.value.orEmpty(),
-                    isLoading = fileLoadState.value is FileLoadState.Loading,
-                    loadErrorMessage = stringResource(R.string.main_load_failed)
-                        .takeIf { loadFailedWithNoDocument.value },
-                    notReopenedMessage = stringResource(R.string.welcome_last_file_not_reopened)
-                        .takeIf { lastFileNotReopened.value },
-                    showRatingCard = ratingCardVisible.value,
-                    showUpdateNote = updateNoteVisible.value,
-                    folderRows = folders?.value?.folders.orEmpty(),
-                    folderCounts = folderCounts?.value.orEmpty(),
-                    folderMessage = folders?.value?.message,
-                    openFolder = openFolder,
-                    openFolderWritable = folderListing?.folders
-                        ?.firstOrNull { it.treeUri == panelFolder?.treeUri }?.writable == true,
-                    newFileOpen = newFileFor != null,
-                    newNote = newNote?.value ?: NewNoteState.Idle,
-                    openFolderName = folderListing?.folders?.firstOrNull {
-                        it.treeUri ==
-                            panelFolder?.treeUri
-                    }?.name,
-                ),
-                // The same launchers and calls as Welcome's buttons below.
-                actions = FilePanelActions(
-                    onOpenSettings = { showSettings = true },
-                    onOpenRecent = { uri -> viewModel.loadFile(uri) },
-                    onRemoveRecent = { uri -> viewModel.removeRecent(uri) },
-                    onAddFavorite = { uri, name -> filePanelViewModel?.addFavorite(uri, name) },
-                    onRemoveFavorite = { uri -> filePanelViewModel?.removeFavorite(uri) },
-                    onSwipeHintShown = { filePanelViewModel?.markSwipeHintShown() },
-                    onNewFile = {
-                        // S8-A144 T10: beside an open document, a New file over unsaved edits raises the close
-                        // prompt and nothing more; once the document is closed the user taps New file again.
-                        when (newFileAction(writeInFlight.value, currentDocument.value?.dirty == true)) {
-                            NewFileAction.IGNORE -> Unit // a save is in flight, as for the X
-                            NewFileAction.ASK_TO_CLOSE -> {
-                                returnAfterClose = false
-                                showCloseConfirm = true
+                // Stage 1c: on a phone the Files button shows the Explorer drawer (or the pinned
+                // panel in wide landscape); on a tablet it is the upstream panel button.
+                panelShown = if (isPhoneWindow) (panelBeside && panelShown) || explorerDrawerOpen else panelShown,
+                onTogglePanel = if (panelToggle) ({
+                    if (isPhoneWindow) {
+                        when {
+                            explorerDrawerOpen -> {
+                                explorerDrawerOpen = false
+                                scope.launch { drawerState.close() }
                             }
-                            NewFileAction.CREATE -> viewModel.newDocument()
+                            panelBeside && panelShown -> panelShown = false
+                            phoneCanPinExplorer -> {
+                                filePanelTabName = FilePanelTab.EXPLORER.name
+                                panelShown = true
+                            }
+                            else -> {
+                                filePanelTabName = FilePanelTab.EXPLORER.name
+                                explorerDrawerOpen = true
+                                scope.launch { drawerState.open() }
+                            }
                         }
-                    },
-                    onOpenFile = {
-                        filePickerLauncher.launch(
-                            arrayOf("text/markdown", "text/plain", "text/*"),
-                        )
-                    },
-                    onOpenAnyFile = { openAnyFileLauncher.launch(Unit) },
-                    onRatingNotNow = { prompts.dismissRatingCard() },
-                    onRatingRate = {
-                        openStoreListing(context)
-                        prompts.dismissRatingCard()
-                    },
-                    onDismissUpdateNote = { prompts.dismissUpdateNote() },
-                    // T8: a folder opens here, in the tab: ticked, so its listing and marks
-                    // are the Files screen's own.
-                    onOpenFolder = { uri ->
-                        notesFoldersViewModel?.select(uri)
-                        panelFolder = PanelFolderPlace(uri)
-                    },
-                    onAddFolder = { folderPicker?.add() },
-                    onRemoveFolder = { uri -> notesFoldersViewModel?.remove(uri) },
-                    onFindFolderAgain = { uri -> folderPicker?.findAgain(uri) },
-                    onFolderMessageShown = { notesFoldersViewModel?.messageShown() },
-                    onOpenSubfolder = { id ->
-                        panelFolder = panelFolder?.let { it.copy(path = it.path + id) }
-                    },
-                    onFolderUp = { panelFolder = panelFolder?.let(::panelFolderUp) },
-                    // Closing the note shows the panel again where it was: the place is kept.
-                    onOpenNote = { uri -> viewModel.loadFile(uri) },
-                    onFindOpenFolderAgain = {
-                        panelFolder?.let { folderPicker?.findAgain(it.treeUri) }
-                    },
-                    onNewFileHere = {
-                        notesFoldersViewModel?.newNoteHandled()
-                        newFileFor = panelFolder
-                    },
-                    onCreateNote = { typed ->
-                        val place = panelFolder
-                        val level = openFolder as? PanelFolderUi.Shown
-                        if (place != null && level != null) {
-                            notesFoldersViewModel?.createNote(place.treeUri, level.folderId, typed)
-                        }
-                    },
-                    onNewNoteEdited = { notesFoldersViewModel?.newNoteHandled() },
-                    onNewFileDismiss = {
-                        newFileFor = null
-                        notesFoldersViewModel?.newNoteHandled()
-                    },
-                    onRemoveOpenFolder = {
-                        panelFolder?.let { notesFoldersViewModel?.remove(it.treeUri) }
-                        panelFolder = null
-                    },
-                ),
+                    } else {
+                        panelShown = !panelShown
+                    }
+                }) else null,
             )
         }
 

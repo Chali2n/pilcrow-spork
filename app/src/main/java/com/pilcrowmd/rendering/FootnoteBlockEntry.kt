@@ -131,7 +131,7 @@ class FootnoteBlockEntry(
             )
         } catch (e: Exception) {
             // Same degradation shape as the prose lane: show something readable, never propagate.
-            Log.e("FootnoteBlockEntry", "footnote render failed: ${e.message}", e)
+            Log.e("FootnoteBlockEntry", "footnote render failed: ${e.javaClass.simpleName}")
             holder.body.text = context.getString(R.string.render_content_failed)
         }
         holder.body.enableBlockSelection() // M-157
@@ -179,7 +179,7 @@ fun TextView.showFootnoteNote(
     try {
         markwon.setParsedMarkdown(this, renderFootnoteBody(markwon, note, colorScheme))
     } catch (e: Exception) {
-        Log.e("FootnoteBlockEntry", "footnote render failed: ${e.message}", e)
+        Log.e("FootnoteBlockEntry", "footnote render failed: ${e.javaClass.simpleName}")
         text = ProseBlockEntry.RENDER_FALLBACK_TEXT
     }
 }

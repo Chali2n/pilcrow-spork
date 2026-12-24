@@ -6,10 +6,11 @@ package com.pilcrowmd.repository
 import android.content.ContentResolver
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
 import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
-import com.pilcrowmd.BuildConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -44,19 +45,17 @@ private const val PREFIX_CHUNK = 64 * 1024
  * @param walBaseDir a durable, non-evictable directory (e.g. `Context.noBackupFilesDir`). Cache dirs
  *   MUST NOT be used: Android can wipe them under storage pressure, defeating recovery.
  */
-class LocalFileRepository(private val contentResolver: ContentResolver, walBaseDir: File) : FileRepository {
+class LocalFileRepository(
+    private val contentResolver: ContentResolver,
+    walBaseDir: File,
+    private val allFilesAccess: () -> Boolean = ::allFilesAccessOnThisDevice,
+) : FileRepository {
 
     private val journal = PendingSaveJournal(walBaseDir)
 
     // Serializes journal-mutating operations so launch-time recovery never races an active save
     // (which would otherwise drop a half-staged slot or overwrite fresh edits with stale content).
     private val journalMutex = Mutex()
-
-    // DEBUG-ONLY one-shot fault flag, armed by the debug-source-set receiver to verify the failed-save
-    // UX on a device. `internal` so only same-module (debug) code can arm it; never armed in release
-    // (the receiver is absent), and [saveFile]'s check is BuildConfig.DEBUG-gated, so it is inert there.
-    @Volatile
-    internal var debugFailNextSaveArmed = false
 
     /**
      * Read a file's content. Acquires [journalMutex] (the lock [saveFile] and [recoverPendingSaves]
@@ -78,6 +77,13 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
                         return@withLock FileInputStream(staged).use {
                             Result.success(decodeUtf8(readCapped(it, staged.length())))
                         }
+                    }
+                }
+
+                if (uri.isFileScheme()) {
+                    val file = File(uri.path ?: return@withLock Result.failure(FileNotFoundException("File URI has no path")))
+                    return@withLock FileInputStream(file).use { fis ->
+                        Result.success(decodeUtf8(readCapped(fis, file.length())))
                     }
                 }
 
@@ -160,15 +166,11 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
                 // What the target is now, recorded before it can be truncated (G5). Null if unreadable.
                 val key = journal.stage(uri, bytes, baseline = fingerprintOfTarget(uri))
 
+                if (uri.isFileScheme()) {
+                    return@withLock saveDirectFile(uri, key, bytes)
+                }
+
                 val pfd = try {
-                    // DEBUG-ONLY one-shot fault: throw at the exact point a real target-open I/O
-                    // failure throws — BEFORE the "wt" open truncates the file — so the genuine
-                    // open-failure abort below runs and the target stays byte-for-byte intact. Inert
-                    // in release (BuildConfig.DEBUG-gated; the flag is never armed there).
-                    if (BuildConfig.DEBUG && debugFailNextSaveArmed) {
-                        debugFailNextSaveArmed = false
-                        throw IOException("Injected save failure (debug fault hook)")
-                    }
                     contentResolver.openFileDescriptor(uri, "wt")
                 } catch (e: Exception) {
                     journal.abort(key) // target untouched → no recovery needed; an older pending copy stays (G6)
@@ -239,7 +241,43 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
         }
     }
 
+    /**
+     * Crash-safe save for a direct-path (`file://`) document: the same staged WAL slot, a truncating
+     * in-place open, fsync and discard on success; a failure before the open aborts the slot and a
+     * failure after it keeps the slot for recovery.
+     */
+    private fun saveDirectFile(uri: Uri, key: String, bytes: ByteArray): Result<Unit> {
+        val path = uri.path
+        if (path == null) {
+            journal.abort(key)
+            return Result.failure(IOException("File URI has no path"))
+        }
+        val out = try {
+            FileOutputStream(File(path), false)
+        } catch (e: Exception) {
+            journal.abort(key)
+            return Result.failure(IOException("Failed to open target for writing: ${e.message}", e))
+        }
+        return try {
+            out.write(bytes)
+            out.flush()
+            out.fd.sync()
+            journal.discard(key)
+            Result.success(Unit)
+        } catch (e: IOException) {
+            Result.failure(
+                IOException(
+                    "Save failed; your content is staged and will be recovered on next launch. ${e.message}",
+                    e,
+                ),
+            )
+        } finally {
+            runCatching { out.close() }
+        }
+    }
+
     override suspend fun takePersistableUriPermission(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
+        if (uri.isFileScheme()) return@withContext Result.success(Unit)
         try {
             contentResolver.takePersistableUriPermission(
                 uri,
@@ -262,6 +300,7 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
 
     override suspend fun releasePersistableUriPermission(uri: Uri) {
         withContext(Dispatchers.IO) {
+            if (uri.isFileScheme()) return@withContext
             try {
                 contentResolver.releasePersistableUriPermission(
                     uri,
@@ -274,6 +313,9 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
     }
 
     override suspend fun displayName(uri: Uri): String = withContext(Dispatchers.IO) {
+        if (uri.isFileScheme()) {
+            return@withContext uri.path?.let { File(it).name }?.takeIf { it.isNotEmpty() } ?: uri.toString()
+        }
         try {
             contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)
                 ?.use { cursor ->
@@ -295,6 +337,13 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
      */
     @Suppress("TooGenericExceptionCaught") // any provider failure is Unknown, by contract
     override suspend fun checkFile(uri: Uri): FileCheck = withContext(Dispatchers.IO) {
+        if (uri.isFileScheme()) {
+            return@withContext when (val answer = fileStatsAnswer(uri)) {
+                is StatsAnswer.Known -> FileCheck.Present(answer.stats.lastModified)
+                StatsAnswer.Gone -> FileCheck.Missing
+                StatsAnswer.Unknown -> FileCheck.Unknown
+            }
+        }
         try {
             val cursor = contentResolver.query(
                 uri,
@@ -321,10 +370,25 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
     }
 
     override fun hasPersistedPermission(uri: Uri): Boolean =
-        contentResolver.persistedUriPermissions.any { it.isReadPermission && covers(it.uri, uri) }
+        if (uri.isFileScheme()) {
+            directFileAllows(uri) { it.canRead() }
+        } else {
+            contentResolver.persistedUriPermissions.any { it.isReadPermission && covers(it.uri, uri) }
+        }
 
     override fun hasPersistedWritePermission(uri: Uri): Boolean =
-        contentResolver.persistedUriPermissions.any { it.isWritePermission && covers(it.uri, uri) }
+        if (uri.isFileScheme()) {
+            directFileAllows(uri) { it.canWrite() }
+        } else {
+            contentResolver.persistedUriPermissions.any { it.isWritePermission && covers(it.uri, uri) }
+        }
+
+    /** A `file://` document is readable/writable when All-files access is granted and the path allows it. */
+    private fun directFileAllows(uri: Uri, check: (File) -> Boolean): Boolean {
+        if (!allFilesAccess()) return false
+        val file = uri.path?.let(::File) ?: return false
+        return runCatching { check(file) }.getOrDefault(false)
+    }
 
     /**
      * Whether a grant on [granted] covers [uri]: the same URI, or (M-162b) a note opened from a notes
@@ -397,33 +461,6 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
     }
 
     /**
-     * DEBUG-ONLY crash-injection hook — reproduces the exact mid-write death window so crash
-     * recovery can be demonstrated end-to-end on a device. Stages [content] to the WAL durably,
-     * then truncates the target via a "wt" open WITHOUT writing/committing/discarding, leaving the
-     * state a process death would: target zeroed, full content recoverable on next launch.
-     *
-     * Hard-gated by [BuildConfig.DEBUG] — a no-op failure in release — and only ever invoked from
-     * the debug-source-set receiver, which is not present in release builds at all.
-     */
-    suspend fun debugStageWithoutCommit(uri: Uri, content: String): Result<Unit> = withContext(Dispatchers.IO) {
-        if (!BuildConfig.DEBUG) {
-            return@withContext Result.failure(IllegalStateException("debug-only hook is unavailable in release"))
-        }
-        journalMutex.withLock {
-            try {
-                // WAL durably committed (content + marker), with what the target held before.
-                journal.stage(uri, content.toByteArray(Charsets.UTF_8), baseline = fingerprintOfTarget(uri))
-                // Truncate the target to simulate process death DURING the target write — after the
-                // WAL is committed but before the target write completes and the slot is discarded.
-                contentResolver.openFileDescriptor(uri, "wt")?.close()
-                Result.success(Unit)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
-    }
-
-    /**
      * Decode [bytes] as UTF-8 STRICTLY, so an invalid sequence is detected instead of silently
      * becoming U+FFFD (NEW-12). Valid UTF-8 — a UTF-8 BOM included, which decodes to U+FEFF — encodes
      * back to exactly the same bytes, so it is safe to save. Anything else is still shown, decoded
@@ -478,8 +515,13 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
 
     /** Run [block] over a read stream of [uri]; null when it cannot be opened or read. */
     private fun <T> withTargetStream(uri: Uri, block: (java.io.InputStream) -> T): T? = try {
-        contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
-            FileInputStream(pfd.fileDescriptor).use(block)
+        if (uri.isFileScheme()) {
+            val file = File(uri.path ?: return null)
+            FileInputStream(file).use(block)
+        } else {
+            contentResolver.openFileDescriptor(uri, "r")?.use { pfd ->
+                FileInputStream(pfd.fileDescriptor).use(block)
+            }
         }
     } catch (_: Exception) {
         null
@@ -509,8 +551,16 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
         }
     }
 
-    /** Stream [source] (a staged WAL file) to the SAF target "wt" and fsync — flat memory use. */
+    /** Stream [source] (a staged WAL file) to the target and fsync — flat memory use. */
     private fun commitFileToTarget(targetUri: Uri, source: File) {
+        if (targetUri.isFileScheme()) {
+            val file = File(targetUri.path ?: throw IOException("File URI has no path"))
+            FileOutputStream(file, false).use { fos ->
+                FileInputStream(source).use { it.copyTo(fos) }
+                fos.flushAndSync()
+            }
+            return
+        }
         val pfd = contentResolver.openFileDescriptor(targetUri, "wt")
             ?: throw IOException("Failed to open file descriptor for writing")
         try {
@@ -533,3 +583,29 @@ class LocalFileRepository(private val contentResolver: ContentResolver, walBaseD
         }
     }
 }
+
+/**
+ * The open-file change check's answer for a direct-path (`file://`) document: date and size from
+ * [File] stats, gone when it no longer exists, unknown when the path cannot be read.
+ */
+internal fun fileStatsAnswer(uri: Uri): StatsAnswer {
+    if (!uri.isFileScheme()) return StatsAnswer.Unknown
+    return try {
+        val file = File(uri.path ?: return StatsAnswer.Unknown)
+        if (file.exists()) {
+            StatsAnswer.Known(DocumentStats(file.lastModified().takeIf { it > 0 }, file.length()))
+        } else {
+            StatsAnswer.Gone
+        }
+    } catch (_: SecurityException) {
+        StatsAnswer.Unknown
+    }
+}
+
+/** All-files access, for callers that only have [Environment] (API 30+); legacy builds report false. */
+private fun allFilesAccessOnThisDevice(): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        runCatching { Environment.isExternalStorageManager() }.getOrDefault(false)
+    } else {
+        false
+    }

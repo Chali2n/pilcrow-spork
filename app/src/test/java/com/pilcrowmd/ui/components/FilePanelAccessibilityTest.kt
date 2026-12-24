@@ -106,7 +106,7 @@ class FilePanelAccessibilityTest {
     @Test
     fun thePanelTitleIsAHeading() {
         showRecent()
-        composeRule.onNodeWithText("PilcrowMD").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
+        composeRule.onNodeWithText("Sporkdown").assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading))
     }
 
     @Test

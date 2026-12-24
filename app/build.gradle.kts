@@ -41,7 +41,7 @@ android {
     ndkVersion = "27.2.12479018"
 
     defaultConfig {
-        applicationId = "com.pilcrowmd"
+        applicationId = "com.san.sporkdown"
         minSdk = 26
         targetSdk = 36
         versionCode = 26
@@ -75,7 +75,7 @@ android {
     buildTypes {
         debug {
             // A test build installs beside the Play app (com.pilcrowmd) instead of replacing it, and
-            // shows as "PilcrowMD debug" (src/debug/res). Release keeps the bare id. NEW-110.
+            // shows as "Sporkdown debug" (src/debug/res). Release keeps the bare id. NEW-110.
             applicationIdSuffix = ".debug"
         }
         release {
@@ -118,7 +118,7 @@ android {
 
     buildFeatures {
         compose = true
-        // BuildConfig.DEBUG gates the debug-only crash-injection hook (impossible in release).
+        // BuildConfig exposes build-time flags such as FILE_PANEL and RELEASE_PREP_DATE.
         buildConfig = true
     }
 

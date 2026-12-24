@@ -3,6 +3,11 @@
 
 package com.pilcrowmd.rendering
 
+import android.app.Activity
+import android.app.AlertDialog
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import android.view.View
@@ -48,9 +53,16 @@ fun interface NoteLinkHandler {
  *   or `.markdown` (`example.com/page`, see `NoteLinkPaths`). When there is no handler, or it declines:
  *   a relative path to another note (`./a.md`, `../a`, `/a`, `a.md`) does nothing, and anything else
  *   keeps Markwon's behaviour (it adds `https://`, so the browser opens).
- * - Everything else goes to [delegate], and a refusal from the platform is logged, not thrown.
+ * - `http`, `https`, `mailto` and `tel` go straight to [delegate]. Any other explicit scheme asks
+ *   first in an [AlertDialog] naming the scheme and the destination app; only the dialog's Open
+ *   button reaches [delegate]. With no Activity around the view, no confirmation can be shown, so
+ *   the link does nothing.
+ * - A refusal from the platform is logged, not thrown.
  */
-internal class ReaderLinkResolver(private val delegate: LinkResolver = LinkResolverDef()) : LinkResolver {
+internal class ReaderLinkResolver(
+    private val delegate: LinkResolver = LinkResolverDef(),
+    private val destinationLabel: (Activity, Intent, String) -> String = ::resolvedDestinationLabel,
+) : LinkResolver {
 
     override fun resolve(view: View, link: String) {
         if (link.startsWith("#")) {
@@ -65,7 +77,31 @@ internal class ReaderLinkResolver(private val delegate: LinkResolver = LinkResol
             val handler = view.findRecyclerViewAncestor()?.getTag(R.id.note_link_handler) as? NoteLinkHandler
             if (handler?.onLink(link) == true) return
             if (isRelativeNotePath(link)) return
+            open(view, link)
+            return
         }
+        val normalized = scheme.lowercase(Locale.ROOT)
+        if (normalized in DIRECT_SCHEMES) {
+            open(view, link)
+            return
+        }
+        confirmAndOpen(view, link, uri, normalized)
+    }
+
+    /** Shows a confirmation naming the scheme and destination app before [open]. */
+    private fun confirmAndOpen(view: View, link: String, uri: Uri, scheme: String) {
+        val activity = view.context.findActivity() ?: return
+        val intent = Intent(Intent.ACTION_VIEW, uri)
+        val app = destinationLabel(activity, intent, scheme)
+        AlertDialog.Builder(activity)
+            .setTitle(R.string.link_open_confirm_title)
+            .setMessage(activity.getString(R.string.link_open_confirm_message, scheme, app))
+            .setPositiveButton(R.string.link_open_confirm_open) { _, _ -> open(view, link) }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun open(view: View, link: String) {
         @Suppress("TooGenericExceptionCaught") // the platform throws unchecked for unresolvable intents
         try {
             delegate.resolve(view, link)
@@ -79,6 +115,30 @@ internal class ReaderLinkResolver(private val delegate: LinkResolver = LinkResol
         if (link.startsWith("./") || link.startsWith("../") || link.startsWith("/")) return true
         val path = link.substringBefore('#').substringBefore('?').lowercase(Locale.ROOT)
         return NOTE_EXTENSIONS.any { path.endsWith(it) }
+    }
+}
+
+private val DIRECT_SCHEMES = setOf("http", "https", "mailto", "tel")
+
+/** Unwraps the Activity around [this] context, or null when there is none (an Application, a service). */
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+/** The label of the app that would receive [intent], or the resource fallback when it is ambiguous. */
+private fun resolvedDestinationLabel(activity: Activity, intent: Intent, @Suppress("UNUSED_PARAMETER") scheme: String): String {
+    val pm = activity.packageManager
+    val labels = runCatching {
+        pm.queryIntentActivities(intent, 0)
+            .mapNotNull { it.loadLabel(pm)?.toString()?.takeIf(String::isNotBlank) }
+            .distinct()
+    }.getOrDefault(emptyList())
+    return when (labels.size) {
+        0 -> activity.getString(R.string.link_open_confirm_any_app)
+        1 -> labels.single()
+        else -> labels.joinToString(", ")
     }
 }
 

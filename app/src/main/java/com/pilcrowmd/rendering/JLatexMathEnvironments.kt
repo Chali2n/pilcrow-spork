@@ -41,5 +41,5 @@ private val casesRedefinition: Unit by lazy<Unit> {
 }
 
 private fun keepLibraryCases(e: Throwable) {
-    Log.w("JLatexMath", "cases redefinition failed, keeping the library's: ${e.message}")
+    Log.w("JLatexMath", "cases redefinition failed, keeping the library's: ${e.javaClass.simpleName}")
 }

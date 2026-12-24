@@ -6,9 +6,11 @@ package com.pilcrowmd.ui.components
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -49,6 +51,14 @@ enum class FilePanelTab(
         R.string.file_panel_add_hint_folders,
         Icons.Outlined.Folder,
         Icons.Filled.Folder,
+    ),
+    EXPLORER(
+        R.string.file_panel_tab_explorer,
+        R.string.file_panel_empty_explorer,
+        R.string.file_panel_empty_explorer_hint,
+        R.string.file_panel_add_hint_explorer,
+        Icons.Outlined.FolderOpen,
+        Icons.Filled.FolderOpen,
     ),
     ;
 

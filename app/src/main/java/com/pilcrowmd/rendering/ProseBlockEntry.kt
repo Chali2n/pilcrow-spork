@@ -152,7 +152,7 @@ class ProseBlockEntry(
         } catch (e: Exception) {
             // Graceful-ignore: never crash the adapter on a bad/unsupported block (Safeguard 3) —
             // same degradation shape as FencedCodeBlockEntry.bindHolder.
-            Log.e("ProseBlockEntry", "render failed: ${e.message}", e)
+            Log.e("ProseBlockEntry", "render failed: ${e.javaClass.simpleName}")
             holder.textView.text = context.getString(R.string.render_content_failed)
             holder.textView.setTextColor(colorScheme.secondaryText.toArgb())
         }

@@ -10,3 +10,12 @@ plugins {
     // License inventory/reporting (third-party dependency licenses for distribution review).
     id("com.jaredsburrows.license") version "0.9.8" apply false
 }
+
+// Every dependency resolution is locked, and every artifact verified against
+// gradle/verification-metadata.xml. Update both in the same commit as a dependency change:
+//   ./gradlew --write-locks --write-verification-metadata sha256 help
+allprojects {
+    dependencyLocking {
+        lockAllConfigurations()
+    }
+}

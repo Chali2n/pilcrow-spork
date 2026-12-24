@@ -17,8 +17,10 @@ import com.pilcrowmd.rendering.isReaderFormula
 import com.pilcrowmd.rendering.mermaid.MermaidDiagramRenderer
 import com.pilcrowmd.rendering.mermaid.WebViewMermaidRenderer
 import com.pilcrowmd.rendering.readerWords
+import com.pilcrowmd.repository.AllFilesAccess
 import com.pilcrowmd.repository.AssetEmojiTable
 import com.pilcrowmd.repository.DraftRepository
+import com.pilcrowmd.repository.ExplorerRepository
 import com.pilcrowmd.repository.FileRepository
 import com.pilcrowmd.repository.FolderAccessRepository
 import com.pilcrowmd.repository.LocalDraftRepository
@@ -26,6 +28,7 @@ import com.pilcrowmd.repository.LocalFileRepository
 import com.pilcrowmd.repository.LocalFolderAccessRepository
 import com.pilcrowmd.repository.LocalNoteLinkRepository
 import com.pilcrowmd.repository.LocalNotesFolderRepository
+import com.pilcrowmd.repository.LocalPathExplorerRepository
 import com.pilcrowmd.repository.NoteLinkRepository
 import com.pilcrowmd.repository.NotesFolderRepository
 import com.pilcrowmd.repository.ProviderDocumentTree
@@ -65,7 +68,13 @@ class DefaultAppContainer(private val appContext: Context) : AppContainer {
     private val saveReporting by lazy {
         // noBackupFilesDir: durable and non-evictable, so the crash-recovery write-ahead log
         // survives storage pressure (cacheDir can be wiped by the OS) and is not cloud-backed up.
-        SaveReportingFileRepository(LocalFileRepository(appContext.contentResolver, appContext.noBackupFilesDir))
+        SaveReportingFileRepository(
+            LocalFileRepository(
+                appContext.contentResolver,
+                appContext.noBackupFilesDir,
+                allFilesAccess = { AllFilesAccess.isGranted(appContext) },
+            ),
+        )
     }
 
     // noBackupFilesDir like the save journal: excluded from Auto Backup, and Android never clears it.
@@ -126,6 +135,14 @@ class DefaultAppContainer(private val appContext: Context) : AppContainer {
     override val notesFolderRepository: NotesFolderRepository by lazy {
         LocalNotesFolderRepository(documentTree, notesFolderStore, appContext.resources)
     }
+
+    /** Stage 1c: the Explorer's direct-path listing of shared storage. */
+    override val explorerRepository: ExplorerRepository by lazy {
+        LocalPathExplorerRepository(appContext)
+    }
+
+    /** Stage 1b: All-files access for path documents and the Explorer. */
+    override val allFilesAccessGranted: () -> Boolean = { AllFilesAccess.isGranted(appContext) }
 
     /** M-160: links between notes, over the notes folders and the same folder grants. */
     override val noteLinkRepository: NoteLinkRepository by lazy {

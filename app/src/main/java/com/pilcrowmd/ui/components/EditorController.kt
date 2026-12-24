@@ -57,7 +57,7 @@ class EditorController(private val editor: CodeEditor?) {
             )
             editor.ensureSelectionVisible()
         } catch (e: Exception) {
-            Log.w("EditorController", "Failed to select and reveal match: ${e.message}")
+            Log.w("EditorController", "Failed to select and reveal match: ${e.javaClass.simpleName}")
             // Graceful degradation: do nothing on error (no crash, no retry)
         }
     }
@@ -103,7 +103,7 @@ class EditorController(private val editor: CodeEditor?) {
                 editor.ensureSelectionVisible()
             }
         } catch (e: Exception) {
-            Log.w("EditorController", "Failed to scroll to heading: ${e.message}")
+            Log.w("EditorController", "Failed to scroll to heading: ${e.javaClass.simpleName}")
             // Graceful degradation: do nothing on error (no crash, no retry)
         }
     }

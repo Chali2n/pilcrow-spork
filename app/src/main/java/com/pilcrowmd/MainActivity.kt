@@ -19,6 +19,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pilcrowmd.BuildConfig
 import com.pilcrowmd.ui.screen.MainScreen
+import com.pilcrowmd.viewmodel.ExplorerViewModel
 import com.pilcrowmd.viewmodel.FilePanelViewModel
 import com.pilcrowmd.viewmodel.ImageFolderViewModel
 import com.pilcrowmd.viewmodel.MarkdownViewModel
@@ -169,11 +170,11 @@ class MainActivity : AppCompatActivity() {
                 if (write) read or Intent.FLAG_GRANT_WRITE_URI_PERMISSION else read,
             )
         } catch (e: SecurityException) {
-            if (write) takePermission(uri, write = false) else Log.w("MainActivity", "No persistent read for $uri", e)
+            if (write) takePermission(uri, write = false) else Log.w("MainActivity", "No persistent read permission: ${e.javaClass.simpleName}")
         } catch (e: Exception) {
             // Some file managers don't support persistent permissions; fail gracefully.
             // File still loads in this session but won't be re-openable after app restart.
-            Log.w("MainActivity", "Could not take persistent permission for $uri", e)
+            Log.w("MainActivity", "Could not take persistent permission: ${e.javaClass.simpleName}")
         }
     }
 
@@ -264,6 +265,12 @@ fun PilcrowApp(
             // S8-A142: the file panel's Favorites; built only when the panel can show.
             filePanelViewModel = if (BuildConfig.FILE_PANEL) {
                 viewModel(factory = FilePanelViewModel.provideFactory(container))
+            } else {
+                null
+            },
+            // Stage 1c: the Explorer tab's listing and All-files access state.
+            explorerViewModel = if (BuildConfig.FILE_PANEL) {
+                viewModel(factory = ExplorerViewModel.provideFactory(container))
             } else {
                 null
             },

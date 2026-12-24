@@ -26,9 +26,8 @@ import java.io.IOException
  * slots, rescuing one to a new target (raw bytes verbatim, then discard), and explicit discard.
  * Safeguard 1 (never auto-discard / no data loss) + Safeguard 2 (byte-identical rescue).
  *
- * A stranded slot is created with [LocalFileRepository.debugStageWithoutCommit] — it stages content
- * to the WAL + truncates the target without committing, exactly the state a permanently-lost target
- * leaves after recovery can't land it.
+ * A stranded slot is created by staging content to the WAL and truncating the target without
+ * committing, exactly the state a permanently-lost target leaves after recovery can't land it.
  */
 @RunWith(RobolectricTestRunner::class)
 class LocalFileRepositoryStrandedSlotTest {
@@ -57,7 +56,7 @@ class LocalFileRepositoryStrandedSlotTest {
     private fun strand(repo: LocalFileRepository, uri: Uri, content: String) = runBlocking {
         val sink = tempFolder.newFile("sink-${uri.lastPathSegment}")
         every { resolver.openFileDescriptor(uri, "wt") } answers { writablePfd(sink) }
-        repo.debugStageWithoutCommit(uri, content)
+        stageCrashedSave(walBaseDir, uri, content, sink)
     }
 
     @Test

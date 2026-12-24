@@ -73,9 +73,9 @@ class NoHardcodedUiStringsTest {
             // names on disk, so they stay as written. Owner call recorded in DECISIONS NEW-127.
             "MainScreen.kt" to "Launcher.launch(\"",
             // The brand name.
-            "LicensesScreen.kt" to "text = \"PilcrowMD\"",
+            "LicensesScreen.kt" to "text = \"Sporkdown\"",
             // Subject lines of e-mails to the developer, who filters on them; not shown in the app.
-            "ContactLinks.kt" to "Uri.encode(\"PilcrowMD\")",
+            "ContactLinks.kt" to "Uri.encode(\"Sporkdown\")",
         )
     }
 }

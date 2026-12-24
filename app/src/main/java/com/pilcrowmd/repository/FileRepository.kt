@@ -6,6 +6,9 @@ package com.pilcrowmd.repository
 import android.net.Uri
 import java.io.IOException
 
+/** Whether [this] names a file by direct path (`file://`), browsed with All-files access. */
+internal fun Uri.isFileScheme(): Boolean = scheme.equals("file", ignoreCase = true)
+
 /**
  * The largest file [FileRepository.readFile] will read: 20 MiB.
  *

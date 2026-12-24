@@ -3,6 +3,7 @@
 
 package com.pilcrowmd.ui.screen
 
+import androidx.compose.ui.unit.dp
 import com.pilcrowmd.domain.model.ReadingWidth
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -17,9 +18,15 @@ class PanelLayoutTest {
         panelLayoutFor(true, smallest, width, height, panelShown = shown, documentOpen = doc)
 
     @Test
-    fun aPhoneInLandscapeStaysOnePane() {
-        // S24+ sideways: 832 x 384 dp, smallest width 384.
-        assertEquals(PanelLayout.ONE_PANE, panelLayoutFor(true, 384, 832, 384))
+    fun aPhoneInLandscapePinsTheExplorerPanelOnlyWhenItFitsAndIsShown() {
+        // S24+ sideways: 832 x 384 dp, smallest width 384. 300 + 1 + 400 = 701 dp.
+        assertEquals("pinned when the Files button showed it", PanelLayout.TWO_PANE, layout(384, 832, 384, shown = true, doc = true))
+        assertEquals("hidden remains one pane", PanelLayout.ONE_PANE, layout(384, 832, 384, shown = false, doc = true))
+        assertEquals("no document: no pinned panel", PanelLayout.ONE_PANE, layout(384, 832, 384, shown = true, doc = false))
+        assertEquals("portrait never pins", PanelLayout.ONE_PANE, layout(384, 384, 832, shown = true, doc = true))
+        assertEquals("700 dp is too narrow", PanelLayout.ONE_PANE, layout(380, 700, 380, shown = true, doc = true))
+        assertEquals("701 dp fits the 300 dp panel and the 400 dp document", PanelLayout.TWO_PANE, layout(380, 701, 380, shown = true, doc = true))
+        assertEquals("flag off", PanelLayout.ONE_PANE, panelLayoutFor(false, 384, 832, 384, panelShown = true, documentOpen = true))
     }
 
     @Test
@@ -59,13 +66,6 @@ class PanelLayoutTest {
     }
 
     @Test
-    fun aPhoneNeverShowsTwoPanesWhateverTheButtonSays() {
-        // S24+: 384 x 832 dp upright, 832 x 384 sideways; smallest width 384.
-        assertEquals(PanelLayout.ONE_PANE, layout(384, 384, 832, shown = true, doc = true))
-        assertEquals(PanelLayout.ONE_PANE, layout(384, 832, 384, shown = true, doc = true))
-    }
-
-    @Test
     fun withTheFlagOffTheButtonChangesNothing() {
         assertEquals(
             PanelLayout.ONE_PANE,
@@ -74,12 +74,14 @@ class PanelLayoutTest {
     }
 
     @Test
-    fun theFilesButtonIsOnlyForATabletInPortraitWithTheFlagOn() {
+    fun theFilesButtonIsOnPhonesAndOnTabletsInPortraitWideEnough() {
         assertTrue(panelToggleAvailableFor(true, 800, 800, 1280))
         assertTrue("a square screen is not landscape", panelToggleAvailableFor(true, 800, 800, 800))
         assertFalse("landscape has the panel already", panelToggleAvailableFor(true, 800, 1280, 800))
-        assertFalse("a phone", panelToggleAvailableFor(true, 384, 384, 832))
+        assertTrue("a phone offers the Explorer button", panelToggleAvailableFor(true, 384, 384, 832))
+        assertTrue("a phone in landscape too", panelToggleAvailableFor(true, 384, 832, 384))
         assertFalse("flag off", panelToggleAvailableFor(false, 800, 800, 1280))
+        assertFalse("flag off on a phone", panelToggleAvailableFor(false, 384, 384, 832))
     }
 
     @Test
@@ -88,7 +90,17 @@ class PanelLayoutTest {
         assertFalse("landscape", panelHideableFor(true, 800, 1280, 800, panelShown = true, documentOpen = true))
         assertFalse("no document", panelHideableFor(true, 800, 800, 1280, panelShown = true, documentOpen = false))
         assertFalse("not shown", panelHideableFor(true, 800, 800, 1280, panelShown = false, documentOpen = true))
-        assertFalse("a phone", panelHideableFor(true, 384, 384, 832, panelShown = true, documentOpen = true))
+        assertFalse("a phone in portrait shows a drawer, not a panel to hide", panelHideableFor(true, 384, 384, 832, panelShown = true, documentOpen = true))
+        assertTrue("a phone in landscape with the pinned Explorer panel", panelHideableFor(true, 384, 832, 384, panelShown = true, documentOpen = true))
+        assertFalse("a phone landscape too narrow to pin", panelHideableFor(true, 380, 700, 380, panelShown = true, documentOpen = true))
+    }
+
+    @Test
+    fun thePanelWidthIs300OnAPhoneAnd360OnATablet() {
+        assertEquals(300.dp, panelPaneWidthFor(599))
+        assertEquals(300.dp, panelPaneWidthFor(384))
+        assertEquals(360.dp, panelPaneWidthFor(600))
+        assertEquals(360.dp, panelPaneWidthFor(800))
     }
 
     @Test

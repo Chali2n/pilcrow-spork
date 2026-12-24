@@ -36,7 +36,7 @@ import org.robolectric.RobolectricTestRunner
 /**
  * **NEW-37b**, the `MainScreen` column's share (`DisplayCutoutPaddingTest` covers the standalone
  * screens). The column is the only padding the home screen has, so it is measured through the file
- * panel's "PilcrowMD" title, whose left edge is a fixed 20 dp (20 px at the test's mdpi) with no
+ * panel's "Sporkdown" title, whose left edge is a fixed 20 dp (20 px at the test's mdpi) with no
  * cutout. (S8-A148 T13: the panel replaced the welcome screen on the live path; a build with
  * -Ppilcrow.filePanel=false still shows Welcome, measured through its "Open file" button.)
  *
@@ -96,7 +96,7 @@ class MainScreenDisplayCutoutPaddingTest {
     }
 
     private fun leftEdgeOfHomeAnchor(): Float {
-        val anchor = if (BuildConfig.FILE_PANEL) hasText("PilcrowMD") and isHeading() else hasText("Open file")
+        val anchor = if (BuildConfig.FILE_PANEL) hasText("Sporkdown") and isHeading() else hasText("Open file")
         return composeRule.onNode(anchor).fetchSemanticsNode().positionInRoot.x
     }
 

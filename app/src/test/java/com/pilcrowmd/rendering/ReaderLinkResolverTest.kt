@@ -4,7 +4,10 @@
 package com.pilcrowmd.rendering
 
 import android.app.Activity
+import android.app.AlertDialog
+import android.content.DialogInterface
 import android.content.Intent
+import android.os.Looper
 import android.text.Spanned
 import android.view.View
 import android.widget.TextView
@@ -16,11 +19,13 @@ import io.noties.markwon.core.spans.LinkSpan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowAlertDialog
 
 /**
  * M-159 / M-173: what a tap on a rendered link does, through the REAL Markwon instance the reader
@@ -123,6 +128,77 @@ class ReaderLinkResolverTest {
         assertNotNull(intent)
         assertEquals(Intent.ACTION_VIEW, intent!!.action)
         assertEquals("mailto:a@example.com", intent.data.toString())
+    }
+
+    @Test
+    fun `a tel link still opens the dialer`() {
+        val intent = tapped("tel:+123456789")
+        assertNotNull(intent)
+        assertEquals(Intent.ACTION_VIEW, intent!!.action)
+        assertEquals("tel:+123456789", intent.data.toString())
+    }
+
+    @Test
+    fun `a custom scheme asks first, naming the scheme and destination app`() {
+        var started = 0
+        val resolver = ReaderLinkResolver(
+            LinkResolver { _, _ -> started++ },
+            destinationLabel = { _, _, _ -> "Test App" },
+        )
+        ShadowAlertDialog.reset()
+
+        resolver.resolve(TextView(activity), "custom://open")
+
+        assertEquals("nothing opens before the user confirms", 0, started)
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        assertNotNull("a confirmation dialog must be shown", dialog)
+        assertEquals("Open external link?", shadowOf(dialog).title)
+        assertEquals("Open custom link in Test App?", shadowOf(dialog).message)
+        dialog!!.getButton(DialogInterface.BUTTON_NEGATIVE).performClick()
+        assertEquals("cancelling must not open the link", 0, started)
+    }
+
+    @Test
+    fun `confirming a custom scheme reaches the delegate, and the fallback names the scheme`() {
+        val recording = Recording()
+        val resolver = ReaderLinkResolver(recording)
+        ShadowAlertDialog.reset()
+
+        resolver.resolve(TextView(activity), "custom://open")
+
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        assertNotNull(dialog)
+        assertTrue(
+            "message: ${shadowOf(dialog).message}",
+            shadowOf(dialog).message.toString().contains("custom") &&
+                shadowOf(dialog).message.toString().contains("another app"),
+        )
+        dialog!!.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle() // AlertDialog's button listener is posted to the main looper
+        assertEquals(listOf("custom://open"), recording.links)
+    }
+
+    @Test
+    fun `a custom scheme through the real Markwon resolver opens only after confirmation`() {
+        ShadowAlertDialog.reset()
+        val reader = reader("custom://open")
+        reader.tap()
+        assertNull("no activity before confirmation", shadowOf(activity).nextStartedActivity)
+        val dialog = ShadowAlertDialog.getLatestAlertDialog()
+        assertNotNull(dialog)
+        dialog!!.getButton(DialogInterface.BUTTON_POSITIVE).performClick()
+        shadowOf(Looper.getMainLooper()).idle() // AlertDialog's button listener is posted to the main looper
+        val intent = shadowOf(activity).nextStartedActivity
+        assertNotNull("confirming reaches the platform", intent)
+        assertEquals("custom://open", intent!!.data.toString())
+    }
+
+    @Test
+    fun `a custom scheme with no Activity around the view does nothing`() {
+        val recording = Recording()
+        val view = TextView(activity.application)
+        ReaderLinkResolver(recording).resolve(view, "custom://open")
+        assertEquals(emptyList<String>(), recording.links)
     }
 
     // --- what reaches the delegate ---

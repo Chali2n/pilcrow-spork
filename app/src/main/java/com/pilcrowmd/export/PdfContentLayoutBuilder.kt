@@ -468,7 +468,7 @@ internal class PdfContentLayoutBuilder(
 
         // Bind the node to the holder
         runCatching { bindHolderForNode(node, markwon, holder, fontScale, pageContentWidthPx) }
-            .onFailure { e -> android.util.Log.w("PdfExporter", "Failed to bind block: ${e.message}") }
+            .onFailure { e -> android.util.Log.w("PdfExporter", "Failed to bind block: ${e.javaClass.simpleName}") }
 
         // Apply print fixups and resolve LaTeX
         applyPrintFixups(holder.itemView, pageContentWidthPx)

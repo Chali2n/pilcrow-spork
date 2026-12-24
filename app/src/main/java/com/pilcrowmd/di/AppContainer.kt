@@ -11,6 +11,7 @@ import com.pilcrowmd.export.PdfExporter
 import com.pilcrowmd.rendering.MarkwonRenderer
 import com.pilcrowmd.rendering.mermaid.MermaidDiagramRenderer
 import com.pilcrowmd.repository.DraftRepository
+import com.pilcrowmd.repository.ExplorerRepository
 import com.pilcrowmd.repository.FileRepository
 import com.pilcrowmd.repository.FolderAccessRepository
 import com.pilcrowmd.repository.NoteLinkRepository
@@ -52,6 +53,12 @@ interface AppContainer {
 
     /** M-160: links between notes in an added notes folder. */
     val noteLinkRepository: NoteLinkRepository
+
+    /** Stage 1c: the Explorer's direct-path listing. */
+    val explorerRepository: ExplorerRepository
+
+    /** Stage 1b: whether All-files access is granted; false on builds/devices without it. */
+    val allFilesAccessGranted: () -> Boolean get() = { false }
 
     /** M-162b: what the notes-folder list remembers (folders, tick, open subfolders). */
     val notesFolderStore: NotesFolderStore
